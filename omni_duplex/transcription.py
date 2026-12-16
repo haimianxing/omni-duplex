@@ -13,6 +13,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 SendEvent = Callable[[dict], Awaitable[None]]
@@ -31,6 +32,16 @@ _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="omni-asr")
 
 @lru_cache(maxsize=1)
 def _load_model(name: str):
+    if name.startswith("sensevoice:"):
+        import sherpa_onnx
+
+        directory = Path(name.removeprefix("sensevoice:")).expanduser()
+        model, tokens = directory / "model.int8.onnx", directory / "tokens.txt"
+        if not model.is_file() or not tokens.is_file():
+            raise FileNotFoundError("SenseVoice 本地模型文件不完整")
+        return sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(model), tokens=str(tokens), num_threads=3, language="zh", use_itn=True,
+        )
     from faster_whisper import WhisperModel
 
     return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
@@ -46,6 +57,18 @@ async def prewarm() -> None:
             logger.warning("Local transcription warmup failed (%s)", type(exc).__name__)
 
 
+def _voice_samples(audio: io.BytesIO):
+    from faster_whisper.audio import decode_audio
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+    samples = decode_audio(audio, sampling_rate=16000)
+    # VAD 只把关本机字幕，不裁掉句首，也不延迟或改变上行的模型音频。
+    spans = get_speech_timestamps(
+        samples, VadOptions(threshold=0.35, min_speech_duration_ms=80, speech_pad_ms=120)
+    )
+    return samples if spans else None
+
+
 def _decode(model: str, pcm: bytes) -> str:
     # WAV supplies the actual rate so faster-whisper resamples 24 kHz to 16 kHz.
     audio = io.BytesIO()
@@ -55,13 +78,26 @@ def _decode(model: str, pcm: bytes) -> str:
         output.setframerate(_SAMPLE_RATE)
         output.writeframes(pcm)
     audio.seek(0)
+    if model.startswith("sensevoice:"):
+        samples = _voice_samples(audio)
+        if samples is None:
+            return ""
+        decoder = _load_model(model)
+        stream = decoder.create_stream()
+        stream.accept_waveform(16000, samples)
+        decoder.decode_stream(stream)
+        return stream.result.text.strip()
+
     segments, _ = _load_model(model).transcribe(
         # 短促或近乎静音的回答容易复述提示词，避免向解码器注入自然语言。
         audio, language="zh", beam_size=1, condition_on_previous_text=False, temperature=0.0,
     )
     return "".join(
         segment.text for segment in segments
-        if segment.no_speech_prob < 0.6 and segment.avg_logprob > -1.0
+        # 短应答常同时有较高静音概率和很高文字置信度，单凭静音概率会误删。
+        if segment.avg_logprob > -1.0 and (
+            segment.no_speech_prob < 0.6 or (segment.no_speech_prob < 0.8 and segment.avg_logprob > -0.4)
+        )
     ).strip()
 
 

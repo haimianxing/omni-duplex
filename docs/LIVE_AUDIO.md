@@ -23,7 +23,7 @@ node scripts/check_live_audio.cjs first.wav second.wav
 | `cut` | 第二段开始后确实调用停止，旧音频当时还有超过 100 ms 排队时长，停止 120 ms 后至少采样 10 次且旧信号峰值低于 0.001 |
 | `stopDelayMs` | 从注入第二段到调用停止的时间，包含录音开头的静音 |
 | `queuedAtStopMs`、`oldTailPeak` | 截断时队列剩余时长和截断后旧响应的信号峰值 |
-| `captions`、`captionEvents` | 前者统计真实用户字幕气泡，默认要求 2 条。后者统计收到的非空转写事件 |
+| `captions`、`captionEvents` | 前者统计真实用户字幕气泡，默认要求 2 条。用户和助手正文均需标有 `data-has-text="true"`，转写中、缺失或取消提示不计入。后者统计收到的非空转写事件 |
 | `errors`、`browserErrors` | 上游及代理错误、连接意外关闭、浏览器脚本错误均须为 0 |
 
 退出码 0 表示上述检查通过，退出码 1 表示检查失败。若第一条回答太短，可能在第二段语音到达前自然结束，届时 `cut` 会为假。物理麦克风回声、扬声器响度、字幕准确率和回答内容需另外实测。

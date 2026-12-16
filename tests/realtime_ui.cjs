@@ -15,6 +15,7 @@ class Element {
   textContent = "";
   value = "";
   style = {};
+  dataset = {};
   classList = { toggle() {}, remove() {}, add() {} };
   append(...nodes) {
     for (const node of nodes) {
@@ -29,7 +30,7 @@ class Element {
   addEventListener(type, handler) { this["on" + type] = handler; }
 }
 
-async function page({ microphone = true } = {}) {
+async function page({ microphone = true, handshake = true } = {}) {
   const elements = {};
   const el = selector => elements[selector] ??= new Element();
   const sent = [], nodes = [], spoken = [], sockets = [], timers = new Set();
@@ -89,6 +90,7 @@ async function page({ microphone = true } = {}) {
     await el("#start").onclick();
     assert.equal(context.state, "running");
     await sockets.at(-1).onopen();
+    if (handshake) await sockets.at(-1).onmessage({ data: JSON.stringify({ type: "session.created", session: {} }) });
   }
   await start();
   const emit = (type, data = {}) => sockets.at(-1).onmessage({
@@ -105,7 +107,7 @@ async function page({ microphone = true } = {}) {
     },
     frame(level) {
       processor.onaudioprocess({
-        inputBuffer: { getChannelData: () => new Float32Array(2048).fill(level) },
+        inputBuffer: { getChannelData: () => typeof level === "number" ? new Float32Array(2048).fill(level) : level },
       });
     },
     speak(item_id) { emit("input_audio_buffer.speech_started", { item_id }); },
@@ -430,4 +432,186 @@ test("rounds: a late local assistant caption only patches its own audio-only row
   assert.equal(ui.nodes.length, 1);
   ui.text("audio", "迟到的原生字幕");
   assert.deepEqual(ui.messages("assistant"), ["迟到的原生字幕", "第二轮原文"]);
+});
+
+require("./capture_cases.cjs")({ page, test, assert });
+
+require("./response_text_cases.cjs")({ page, test, assert });
+
+const userRow = (ui, index = 0) => ui.el("#chat").children.filter(n => n.className === "msg user")[index];
+const replyState = (ui, index = 0) => userRow(ui, index).children.find(n => n.className === "turn-note")?.textContent || "";
+
+test("rounds: early final-ID captions bind to a pending VAD row instead of making a duplicate", async () => {
+  const ui = await page();
+  ui.speak("provisional");
+  ui.emit("input_audio_buffer.speech_stopped", {item_id:"provisional"});
+  ui.asr("final", "我的完整问题");
+  ui.commit("final");
+  ui.expire();
+  assert.deepEqual(ui.messages("user"), ["我的完整问题"]);
+});
+
+test("rounds: missing captions reach an explicit end state and late originals still replace them", async () => {
+  const ui = await page();
+  ui.speak("t"); ui.commit("t");
+  ui.create("a"); ui.pcm("a"); ui.done("a");
+  ui.expire();
+  assert.match(ui.messages("user")[0], /未能转写|字幕不可用/);
+  assert.match(ui.messages("assistant")[0], /未能转写|字幕不可用/);
+  ui.asr("t", "原始问题");
+  ui.text("a", "原始回答");
+  ui.expire();
+  assert.deepEqual(ui.messages("user"), ["原始问题"]);
+  assert.deepEqual(ui.messages("assistant"), ["原始回答"]);
+});
+
+test("rounds: missing and empty answers explain themselves without issuing a duplicate request", async () => {
+  const ui = await page();
+  ui.speak("1"); ui.commit("1"); ui.asr("1","第一句");
+  ui.expire();
+  assert.match(replyState(ui), /未收到|仍未/);
+  assert.doesNotMatch(ui.el("#status").textContent, /正在处理/);
+  ui.create("a"); ui.text("a","迟到的答案"); ui.done("a");
+  assert.equal(replyState(ui),"");
+  ui.speak("2"); ui.commit("2"); ui.create("b"); ui.done("b");
+  assert.match(replyState(ui,1), /未收到|没有返回/);
+  assert.deepEqual(ui.messages("assistant"),["迟到的答案"]);
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,0);
+});
+
+test("rounds: a superseded turn is marked, later status never attaches to its successor", async () => {
+  const ui = await page();
+  ui.speak("u1"); ui.commit("u1"); ui.create("old");
+  ui.speak("u2"); ui.commit("u2"); ui.create("new");
+  ui.done("old","cancelled"); ui.text("new","已回答"); ui.done("new");
+  ui.expire();
+  assert.match(replyState(ui),/打断|中断/);
+  assert.equal(replyState(ui,1),"");
+  assert.deepEqual(ui.messages("assistant"),["已回答"]);
+});
+
+test("text: a spoken question can be corrected explicitly without automatically resending it", async () => {
+  const ui = await page();
+  ui.speak("u1"); ui.commit("u1"); ui.asr("u1","测试听写");
+  const fix = userRow(ui).children.find(n => n.className === "correct");
+  assert.ok(fix);
+  fix.onclick();
+  assert.equal(ui.el("#text").value,"测试听写");
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,0);
+  ui.submit("修正后的问题");
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+});
+
+test("text: switching to text closes the unfinished voice row without waiting forever", async () => {
+  const ui = await page();
+  ui.speak("pending");
+  ui.submit("改用文字");
+  ui.expire();
+  assert.match(ui.messages("user")[0], /取消|未提交/);
+  assert.equal(ui.messages("user")[1],"改用文字");
+});
+
+test("rounds: instructions clarify acronyms, ground features, and prohibit inventing device operations", async () => {
+  const ui = await page();
+  const prompt = ui.sent[0].session.instructions;
+  assert.match(prompt,/ASR/);
+  assert.match(prompt,/ASMR/);
+  assert.match(prompt,/澄清|确认/);
+  assert.match(prompt,/音效/);
+  assert.match(prompt,/浏览器.{0,12}降噪/);
+  assert.match(prompt,/不能保证|无法保证/);
+  assert.match(prompt,/上下文|上文/);
+});
+
+test("rounds: unavailable captions are never counted as verified live text", async () => {
+  const ui = await page();
+  ui.speak("q"); ui.commit("q"); ui.create("r"); ui.pcm("r"); ui.done("r");
+  ui.expire();
+  const bodies = () => ui.el("#chat").children.filter(n => n.className !== "msg system")
+    .map(n => n.children.find(c=>c.className === "body").dataset?.hasText);
+  assert.deepEqual(bodies(), ["false","false"]);
+  ui.asr("q","问题"); ui.text("r","答案");
+  assert.deepEqual(bodies(), ["true","true"]);
+});
+
+test("race: model capacity refusal never looks like an active microphone", async () => {
+  const ui = await page({handshake:false});
+  assert.doesNotMatch(ui.el("#status").textContent,/正在听|连接成功/);
+  ui.submit("等待连接时的草稿");
+  assert.ok(!ui.sent.some(e=>e.type==="response.create"));
+  ui.emit("error",{error:{code:"resource_exhausted",message:"duplex_session_capacity_exhausted: limit=1"}});
+  assert.match(ui.el("#status").textContent,/占用|其他通话/);
+  assert.equal(ui.el("#start").disabled,false);
+  assert.equal(ui.el("#send").disabled,true);
+  assert.equal(ui.sockets[0].readyState,3);
+});
+
+test("race: an unanswered handshake times out and can be retried", async () => {
+  const ui = await page({handshake:false});
+  ui.expire();
+  assert.match(ui.el("#status").textContent,/超时/);
+  assert.equal(ui.el("#start").disabled,false);
+});
+
+test("rounds: diagnostic timeline contains timings and statuses without recording question or answer", async () => {
+  const ui = await page();
+  ui.speak("q"); ui.commit("q"); ui.asr("q","绝密问题");
+  ui.create("r"); ui.pcm("r"); ui.text("r","私密答案"); ui.done("r");
+  const info = ui.el("#trace").textContent;
+  assert.match(info,/首包/);
+  assert.match(info,/毫秒/);
+  assert.doesNotMatch(info,/绝密|私密/);
+});
+
+test("echo: interruption after generation annotates only the unplayed reply, even with late captions", async () => {
+  const ui = await page();
+  ui.create("first"); ui.pcm("first"); ui.done("first");
+  ui.speak("next"); ui.commit("next"); ui.text("first", "上一轮原文");
+  ui.create("second"); ui.pcm("second"); ui.text("second", "本轮原文"); ui.done("second");
+  ui.nodes.at(-1).onended();
+  ui.speak("third");
+  const notes = ui.el("#chat").children.filter(box=>box.className === "msg assistant")
+    .map(box=>box.children.find(child=>child.className === "turn-note")?.textContent);
+  assert.deepEqual(notes, ["播放已打断", undefined]);
+  assert.deepEqual(ui.messages("assistant"), ["上一轮原文", "本轮原文"]);
+  assert.match(ui.el("#trace").textContent, /浏览器播放完毕/);
+});
+
+test("text: low-level PCM noise does not suppress the system voice or count as a useful response", async () => {
+  const ui = await page();
+  ui.create("quiet");
+  ui.emit("response.output_audio.delta", { response_id: "quiet", delta: "AQD//w==" });
+  ui.text("quiet", "正确的回答"); ui.done("quiet");
+  assert.deepEqual(ui.spoken.map(item => item.text), ["正确的回答"]);
+  ui.spoken[0].onstart();
+  assert.match(ui.el("#trace").textContent, /系统朗读开始/);
+  ui.speak("new");
+  assert.match(ui.el("#chat").children.find(n=>n.className === "msg assistant")
+    .children.find(n=>n.className === "turn-note")?.textContent || "", /播放已打断/);
+  assert.doesNotMatch(ui.el("#trace").textContent, /正确的回答/);
+});
+
+test("echo: silent padding before speech maintains timing without triggering duplicate playback", async () => {
+  const ui = await page();
+  ui.create("r");
+  ui.emit("response.output_audio.delta", { response_id: "r", delta: Buffer.alloc(4800).toString("base64") });
+  ui.pcm("r"); ui.text("r","原生语音"); ui.done("r");
+  assert.equal(ui.nodes.length, 2);
+  assert.ok(ui.nodes[1].when >= ui.nodes[0].when + 0.1);
+  assert.equal(ui.spoken.length, 0);
+  ui.nodes[0].onended();
+  assert.doesNotMatch(ui.el("#trace").textContent, /浏览器播放完毕/);
+  ui.nodes[1].onended();
+  assert.match(ui.el("#trace").textContent, /浏览器播放完毕/);
+});
+
+test("echo: blocked audio context can be distinguished from missing audio", async () => {
+  const ui = await page();
+  ui.context.state = "suspended";
+  ui.context.onstatechange();
+  assert.equal(ui.el("#resume").hidden, false);
+  assert.match(ui.el("#trace").textContent, /播放暂停/);
+  ui.context.state = "running";
+  ui.context.onstatechange();
+  assert.match(ui.el("#trace").textContent, /播放恢复/);
 });

@@ -308,3 +308,34 @@ def test_short_unclear_audio_never_echoes_decoder_instructions(monkeypatch):
 
     monkeypatch.setattr(transcription, "_load_model", lambda name: SimpleNamespace(transcribe=transcribe))
     assert transcription._decode("small", b"\x03\x00" * 11000) == ""
+
+
+def test_high_confidence_short_speech_is_not_discarded_as_silence(monkeypatch):
+    from types import SimpleNamespace
+
+    def transcribe(audio, **options):
+        return [
+            SimpleNamespace(text="短句", no_speech_prob=0.64, avg_logprob=-0.22),
+            SimpleNamespace(text="不可靠", no_speech_prob=0.8, avg_logprob=-1.2),
+        ], None
+
+    monkeypatch.setattr(transcription, "_load_model", lambda name: SimpleNamespace(transcribe=transcribe))
+    assert transcription._decode("small", b"\x00\x10" * 11000) == "短句"
+
+
+def test_sensevoice_skips_weak_or_non_speech_and_preserves_acronyms(monkeypatch):
+    from unittest.mock import Mock
+    from types import SimpleNamespace
+
+    decoder = Mock()
+    stream = decoder.create_stream.return_value
+    stream.result = SimpleNamespace(text="  ASR 和 ASMR 是不同的。 ")
+    monkeypatch.setattr(transcription, "_load_model", lambda name: decoder)
+    monkeypatch.setattr(transcription, "_voice_samples", lambda audio: None)
+    assert transcription._decode("sensevoice:/models/voice", bytes(24000)) == ""
+    decoder.create_stream.assert_not_called()
+    samples = object()
+    monkeypatch.setattr(transcription, "_voice_samples", lambda audio: samples)
+    assert transcription._decode("sensevoice:/models/voice", b"\x00\x10" * 11000) == "ASR 和 ASMR 是不同的。"
+    stream.accept_waveform.assert_called_once_with(16000, samples)
+    decoder.decode_stream.assert_called_once_with(stream)

@@ -30,14 +30,41 @@ uv run --locked --env-file .env.local python -m uvicorn omni_duplex.realtime_pro
 
 ## 可选的本机中文字幕
 
-如果上游只回答问题，不返回用户转写，可启用 faster-whisper。先安装依赖并准备本机模型。以下下载命令只需首次联网执行，已有完整模型目录可以跳过下载。
+上游原文缺失时，可在本机为用户和助手补字幕。Omni 仍接收原始语音，识别结果不会自动变成另一条提问。以下两种识别器任选一种，运行时仅读取已下载的文件。后续 uv 命令保留 `--extra asr`。
+
+### SenseVoice 中文转写
+
+安装依赖并下载 [SenseVoice INT8 模型及词表](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/main)。首次下载请使用空目录。以下命令适用于 macOS，校验通过后再启动代理。
+
+```bash
+uv sync --locked --extra asr
+dir="$HOME/.cache/omni-duplex/sensevoice-2024-07-17"
+mkdir -p "$dir"
+base="https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main"
+(
+  set -e
+  cd "$dir"
+  for file in model.int8.onnx tokens.txt; do
+    test -f "$file" || curl -fL --retry 3 "$base/$file" -o "$file"
+  done
+  shasum -a 256 -c <<'SHA'
+c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  model.int8.onnx
+f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc  tokens.txt
+SHA
+) && OMNI_LOCAL_ASR_MODEL="sensevoice:$dir" uv run --locked --extra asr python -m omni_duplex.eas_launcher \
+  --region YOUR_REGION --service YOUR_SERVICE --profile YOUR_PROFILE
+```
+
+手动启动时，在 `.env.local` 填写 `OMNI_LOCAL_ASR_MODEL=sensevoice:/绝对目录`，使用下方带 `--env-file` 的命令。SenseVoice 在 CPU 上运行。Silero VAD 先检查是否包含语音，仅影响本地字幕。用户断句仍由上游 VAD 决定。
+
+### faster-whisper 中文转写
 
 ```bash
 uv sync --locked --extra asr
 uv run --locked --extra asr python -c 'from faster_whisper import WhisperModel; WhisperModel("small", device="cpu", compute_type="int8")'
 ```
 
-再使用以下任一入口。运行时仅读取缓存，也可以把 `small` 换成包含 `model.bin`、词表和分词器的绝对目录。后续运行 uv 命令时保留 `--extra asr`，以免同步环境时移除可选依赖。
+再使用以下任一入口。可以把 `small` 换成包含 `model.bin`、词表和分词器的绝对目录。
 
 ```bash
 OMNI_LOCAL_ASR_MODEL=small uv run --locked --extra asr python -m omni_duplex.eas_launcher \
@@ -54,5 +81,6 @@ uv run --locked --extra asr --env-file .env.local python -m uvicorn omni_duplex.
 
 - `/healthz` 返回代理是否运行及是否有活动连接。建立模型会话、生成语音和设备发声需要分别检查。
 - 实时代理仅供单用户本机使用。新连接会替换旧连接，使用单个 Uvicorn 工作进程。
-- 代理不保存录音。麦克风音频和文字会传给配置的模型服务，本机转写只为用户补字幕。
+- 代理不保存录音。麦克风音频和主动发送的文字会传给配置的模型服务。标有“本机转写”的字幕可能有误，点击“改字重问”只会填入空白输入框，核对后手动发送。
+- 展开“通话诊断”查看本次会话最近 36 条事件。先确认检测到开口并已提交，再看是否收到音频。浏览器收到音频仍不能证明扬声器实际发声。
 - 可使用[双轮 Chrome 验收工具](../docs/LIVE_AUDIO.md)检查真实音频信号。其他局限见[已知问题](../docs/STATUS.md)。

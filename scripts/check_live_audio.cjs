@@ -161,14 +161,16 @@ async function checkPage(page, origin, questions, allowMissing) {
   stage = "等待第一轮语音和文字";
   await page.evaluate(wav => window.injectQuestion({ wav, second: false }), questions[0]);
   await waitFor(() => audioProbe.errors || (audioProbe.responses[0]?.peak > 0.01 &&
-    document.querySelector(".assistant .body")?.textContent.trim()), 60000);
+    document.querySelector('.assistant .body[data-has-text="true"]')?.textContent.trim()), 60000);
   await page.waitForTimeout(250);
   stage = "注入第二轮语音并等待新回答";
   await page.evaluate(wav => window.injectQuestion({ wav, second: true }), questions[1]);
   await waitFor(() => audioProbe.errors || (audioProbe.responses[1]?.done && audioProbe.responses[1]?.peak > 0.01), 60000);
   stage = "等待两轮字幕";
-  await waitFor(() => audioProbe.errors || [...document.querySelectorAll(".user .body")].filter(node =>
-    node.textContent.trim() && !/^(语音消息|语音识别中)/.test(node.textContent)).length >= 2, allowMissing ? 2000 : 22000)
+  await waitFor(() => audioProbe.errors || (
+    document.querySelectorAll('.user .body[data-has-text="true"]').length >= 2 &&
+    document.querySelectorAll('.assistant .body[data-has-text="true"]').length >= 2
+  ), allowMissing ? 2000 : 22000)
     .catch(error => { if (error.name !== "TimeoutError") throw error; });
   await page.waitForTimeout(500);
 }
@@ -190,10 +192,8 @@ async function summary(page, browserErrors) {
     const stopDelay = probe.stopAt === null ? null : Math.round(probe.stopAt - probe.secondAt);
     return {
       users: users.length, assistants: assistants.length,
-      textReplies: assistants.filter(node => node.textContent.trim() &&
-        node.textContent.trim() !== "语音回复").length,
-      captions: users.filter(node => node.textContent.trim() &&
-        !/^(语音消息|语音识别中)/.test(node.textContent)).length,
+      textReplies: assistants.filter(node => node.dataset.hasText === "true" && node.textContent.trim()).length,
+      captions: users.filter(node => node.dataset.hasText === "true" && node.textContent.trim()).length,
       captionEvents: probe.captions,
       responses: probe.responses.length,
       peaks: probe.responses.map(response => Number(response.peak.toFixed(5))),
