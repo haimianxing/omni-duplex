@@ -79,4 +79,3 @@ def create_router(settings: OmniSettings | None = None) -> APIRouter:
             await client.close()
 
     return router
-

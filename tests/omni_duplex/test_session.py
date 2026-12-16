@@ -100,4 +100,3 @@ async def test_business_bridge_failure_does_not_hide_omni_response():
     assert any(event.get("type") == "business_error" for event in events)
     assert any(event.get("status") == "turn_done" for event in events)
     await session.close()
-

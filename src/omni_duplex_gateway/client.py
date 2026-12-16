@@ -134,4 +134,3 @@ class OmniServiceClient:
         ):
             events.append(event)
         return {"ok": True, "events": events}
-

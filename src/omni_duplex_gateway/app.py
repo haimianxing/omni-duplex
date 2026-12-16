@@ -13,4 +13,3 @@ def create_app(settings: OmniSettings | None = None) -> FastAPI:
 
 
 app = create_app()
-

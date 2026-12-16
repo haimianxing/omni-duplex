@@ -46,4 +46,3 @@ class OmniSettings:
     @property
     def configured(self) -> bool:
         return bool(self.service_url)
-

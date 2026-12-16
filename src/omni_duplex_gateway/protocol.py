@@ -108,4 +108,3 @@ def normalize_upstream_body(body: bytes) -> list[dict[str, Any]]:
     if isinstance(value, list):
         return [item if isinstance(item, dict) else {"type": "data", "data": item} for item in value]
     return [value if isinstance(value, dict) else {"type": "data", "data": value}]
-

@@ -128,4 +128,3 @@ class OmniSession:
         await self._cancel_turn(None)
         if self.business_client:
             await self.business_client.close()
-

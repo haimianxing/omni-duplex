@@ -89,4 +89,3 @@ def test_build_upstream_payload_keeps_audio_only_turn_without_text():
     message = payload["messages"][0]
     assert message["role"] == "user"
     assert message["content"][0]["type"] == "audio_url"
-
