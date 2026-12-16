@@ -3,7 +3,10 @@ import asyncio
 import base64
 import importlib
 import json
+import os
 import socket
+import subprocess
+import sys
 from contextlib import AsyncExitStack
 
 import httpx
@@ -13,6 +16,20 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
 TOKEN = "fake-credential-for-local-test"
+
+
+def test_demo_can_start_without_model_configuration():
+    env = os.environ.copy()
+    env.pop("OMNI_UPSTREAM_WS", None)
+    env.pop("OMNI_SERVICE_TOKEN", None)
+    result = subprocess.run(
+        [sys.executable, "-c", "from omni_duplex.realtime_proxy import app"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture
@@ -121,6 +138,21 @@ async def test_handshake_error_does_not_expose_credentials(endpoint, proxy, monk
         assert json.loads(frame)["type"] == "proxy_error"
         assert TOKEN not in frame
         assert "host.invalid" not in frame
+
+
+async def test_demo_only_mode_reports_missing_upstream_without_connecting(endpoint, proxy, monkeypatch):
+    monkeypatch.setattr(proxy, "UPSTREAM", "")
+
+    async def unexpected_connect(*args, **kwargs):
+        pytest.fail("A demo-only instance should not attempt an upstream connection")
+
+    monkeypatch.setattr(proxy.websockets, "connect", unexpected_connect)
+    async with connect(endpoint[0]) as browser:
+        event = json.loads(await asyncio.wait_for(browser.recv(), 3))
+        assert event["type"] == "proxy_error"
+        assert "OMNI_UPSTREAM_WS" in event["message"]
+        await asyncio.wait_for(browser.wait_closed(), 3)
+    assert not (await proxy.healthz())["active_session"]
 
 
 async def test_asgi_cancellation_drains_receive_task(proxy, monkeypatch):

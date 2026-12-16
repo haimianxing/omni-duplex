@@ -13,8 +13,8 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from .transcription import create_observer, prewarm
 
-UPSTREAM = os.environ["OMNI_UPSTREAM_WS"]
-TOKEN = os.environ["OMNI_SERVICE_TOKEN"]
+UPSTREAM = os.getenv("OMNI_UPSTREAM_WS", "").strip()
+TOKEN = os.getenv("OMNI_SERVICE_TOKEN", "")
 HTML_PATH = Path(__file__).with_name("web") / "realtime.html"
 DEMO_DIR = Path(__file__).resolve().parents[1] / "docs" / "media"
 
@@ -53,7 +53,7 @@ async def _connect_exclusive():
             await _close_upstream(previous)
         _active_upstream = await websockets.connect(
             UPSTREAM,
-            additional_headers={"Authorization": f"Bearer {TOKEN}"},
+            additional_headers={"Authorization": f"Bearer {TOKEN}"} if TOKEN else None,
             max_size=64 * 1024 * 1024,
             ping_interval=20,
             ping_timeout=20,
@@ -165,6 +165,13 @@ async def bridge(client: WebSocket) -> None:
     await client.accept()
     upstream = None
     try:
+        # 回放和静态页面可独立使用，只有实时连接需要模型地址。
+        if not UPSTREAM:
+            await client.send_json({
+                "type": "proxy_error",
+                "message": "当前仅可播放演示。请配置 OMNI_UPSTREAM_WS 后重启代理，再连接模型。",
+            })
+            return
         upstream = await _connect_exclusive()
         await _relay(client, upstream)
     except (WebSocketDisconnect, websockets.ConnectionClosedOK):
