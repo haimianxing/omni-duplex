@@ -2,41 +2,63 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import websockets
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
+
+from .transcription import create_observer, prewarm
 
 UPSTREAM = os.environ["OMNI_UPSTREAM_WS"]
 TOKEN = os.environ["OMNI_SERVICE_TOKEN"]
 HTML_PATH = Path(__file__).with_name("web") / "realtime.html"
-app = FastAPI(title="Qwen3 Omni Realtime Experience")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    warmup = asyncio.create_task(prewarm())
+    try:
+        yield
+    finally:
+        warmup.cancel()
+        await asyncio.gather(warmup, return_exceptions=True)
+
+
+app = FastAPI(title="Qwen3 Omni Realtime Experience", lifespan=lifespan)
 _active_lock = asyncio.Lock()
 _active_upstream = None
 
 
 async def _close_upstream(ws) -> None:
-    if ws is None:
-        return
-    try:
-        await ws.send('{"type":"session.close"}')
-        await asyncio.sleep(0.15)
-    except Exception:
-        pass
-    try:
+    # 先结束模型会话，再关闭传输层。上游失联时也要及时释放槽位锁。
+    with suppress(websockets.ConnectionClosed, OSError, TimeoutError):
+        async with asyncio.timeout(1):
+            await ws.send('{"type":"session.close"}')
+            await asyncio.sleep(0.15)
+    with suppress(websockets.ConnectionClosed, OSError, TimeoutError):
         await ws.close(code=1000, reason="proxy cleanup")
-    except Exception:
-        pass
 
 
-async def _evict_active() -> None:
+async def _connect_exclusive():
     global _active_upstream
+    # 关闭旧连接和握手必须串行，否则快速刷新会同时抢占单个模型槽位。
     async with _active_lock:
-        old = _active_upstream
-        _active_upstream = None
-    await _close_upstream(old)
+        if _active_upstream is not None:
+            previous, _active_upstream = _active_upstream, None
+            await _close_upstream(previous)
+        _active_upstream = await websockets.connect(
+            UPSTREAM,
+            additional_headers={"Authorization": f"Bearer {TOKEN}"},
+            max_size=64 * 1024 * 1024,
+            ping_interval=20,
+            ping_timeout=20,
+            close_timeout=3,
+        )
+        return _active_upstream
 
 
 @app.get("/")
@@ -44,65 +66,109 @@ async def index() -> HTMLResponse:
     return HTMLResponse(HTML_PATH.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 
+@app.get("/realtime.js")
+async def realtime_script() -> Response:
+    return Response(
+        HTML_PATH.with_suffix(".js").read_bytes(),
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/healthz")
 async def healthz() -> dict[str, bool]:
     return {"ok": True, "active_session": _active_upstream is not None}
 
 
-@app.websocket("/ws")
-async def bridge(client: WebSocket) -> None:
-    global _active_upstream
-    await client.accept()
-    # EAS 当前为单实例单 Duplex 槽位，新连接先回收旧连接。
-    await _evict_active()
-    upstream = None
+def _is_session_close(raw: str) -> bool:
+    # 大块 PCM 帧直接转发，只有候选控制消息需要解析。
+    if "session.close" not in raw:
+        return False
     try:
-        upstream = await websockets.connect(
-            UPSTREAM,
-            additional_headers={"Authorization": f"Bearer {TOKEN}"},
-            max_size=64 * 1024 * 1024,
-            ping_interval=20,
-            ping_timeout=20,
-        )
-        async with _active_lock:
-            _active_upstream = upstream
+        event = json.loads(raw)
+    except ValueError:
+        return False
+    return isinstance(event, dict) and event.get("type") == "session.close"
 
-        async def client_to_upstream() -> None:
-            while True:
-                # 浏览器失联后 120 秒自动释放远端会话租约。
-                raw = await asyncio.wait_for(client.receive_text(), timeout=120)
-                await upstream.send(raw)
 
-        async def upstream_to_client() -> None:
-            while True:
-                message = await upstream.recv()
+async def _relay(client: WebSocket, upstream) -> None:
+    write_lock = asyncio.Lock()
+
+    async def send_transcript(event: dict) -> None:
+        async with write_lock:
+            if _active_upstream is upstream:
+                await client.send_json(event)
+
+    observer = create_observer(send_transcript)
+
+    async def client_to_upstream() -> None:
+        while True:
+            raw = await asyncio.wait_for(client.receive_text(), timeout=120)
+            # 浏览器主动关闭、掉线和新页面替换都走同一个关闭路径。
+            if _active_upstream is not upstream or _is_session_close(raw):
+                return
+            await upstream.send(raw)
+            if observer is not None:
+                observer.observe_client(raw)
+
+    async def upstream_to_client() -> None:
+        while True:
+            message = await upstream.recv()
+            async with write_lock:
+                if _active_upstream is not upstream:
+                    return
                 if isinstance(message, bytes):
                     await client.send_bytes(message)
                 else:
                     await client.send_text(message)
+            if observer is not None:
+                observer.observe_upstream(message)
 
-        tasks = [asyncio.create_task(client_to_upstream()), asyncio.create_task(upstream_to_client())]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+    tasks = [asyncio.create_task(client_to_upstream()), asyncio.create_task(upstream_to_client())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
-            error = task.exception()
-            if error and not isinstance(error, (WebSocketDisconnect, websockets.ConnectionClosed, asyncio.TimeoutError)):
-                raise error
-    except (WebSocketDisconnect, websockets.ConnectionClosed, asyncio.CancelledError, asyncio.TimeoutError):
+            task.result()
+    finally:
+        # ASGI 请求被服务器取消时同样要回收双向转发任务。
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        if observer is not None:
+            await observer.aclose()
+
+
+@app.websocket("/ws")
+async def bridge(client: WebSocket) -> None:
+    global _active_upstream
+    # 在申请唯一的会话槽位前校验浏览器来源，避免其他网页抢占本地通话。
+    origin = client.headers.get("origin")
+    if origin is not None:
+        scheme = "https" if client.scope.get("scheme") == "wss" else "http"
+        if origin != f"{scheme}://{client.headers.get('host')}":
+            await client.close(code=1008)
+            return
+    await client.accept()
+    upstream = None
+    try:
+        upstream = await _connect_exclusive()
+        await _relay(client, upstream)
+    except (WebSocketDisconnect, websockets.ConnectionClosedOK):
         pass
     except Exception as error:
-        try:
-            await client.send_json({"type": "proxy_error", "message": str(error)[:500]})
-        except Exception:
-            pass
+        # 原始异常可能包含完整 URL 或鉴权头，只返回安全的分类信息。
+        if isinstance(error, TimeoutError) and upstream is not None:
+            message = "会话长时间没有输入，请重新连接。"
+        elif upstream is None:
+            message = "无法连接语音服务，请检查服务状态和鉴权配置。"
+        else:
+            message = "语音连接中断，请重新连接。"
+        with suppress(WebSocketDisconnect, RuntimeError, OSError):
+            await client.send_json({"type": "proxy_error", "message": message})
     finally:
         async with _active_lock:
-            if _active_upstream is upstream:
+            if upstream is not None and _active_upstream is upstream:
                 _active_upstream = None
-        await _close_upstream(upstream)
-        try:
+                await _close_upstream(upstream)
+        with suppress(WebSocketDisconnect, RuntimeError, OSError):
             await client.close()
-        except Exception:
-            pass

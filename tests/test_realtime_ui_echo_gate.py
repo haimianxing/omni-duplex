@@ -1,15 +1,11 @@
+import subprocess
 from pathlib import Path
 
-HTML = Path(__file__).parents[1] / 'omni_duplex' / 'web' / 'realtime.html'
 
-
-def test_echo_gate_uses_audio_context_clock():
-    source = HTML.read_text(encoding='utf-8')
-    assert 'function isOutputPlaying()' in source
-    assert 'ctx.currentTime < playbackBusyUntil' in source
-    assert 'performance.now()/1000<playbackBusyUntil' not in source
-
-
-if __name__ == '__main__':
-    test_echo_gate_uses_audio_context_clock()
-    print('ok')
+def test_realtime_echo_gate():
+    suite = Path(__file__).with_name("realtime_ui.cjs")
+    subprocess.run(
+        ["node", "--test", "--test-name-pattern=^echo:", str(suite)],
+        check=True,
+        timeout=15,
+    )
