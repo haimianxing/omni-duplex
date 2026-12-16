@@ -5,7 +5,7 @@
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 
-const usage = "node scripts/check_live_audio.cjs [--allow-missing-captions] first.wav second.wav";
+const usage = "node scripts/check_live_audio.cjs [--allow-missing-captions] [--with-image] first.wav second.wav";
 let stage = "检查参数和本地文件";
 
 function readMonoWav(file) {
@@ -142,7 +142,7 @@ function instrumentPage() {
   };
 }
 
-async function checkPage(page, origin, questions, allowMissing) {
+async function checkPage(page, origin, questions, allowMissing, withImage) {
   await page.addInitScript(instrumentPage);
   await page.route("**/*", route => {
     if (new URL(route.request().url()).origin !== origin) return route.abort();
@@ -150,6 +150,26 @@ async function checkPage(page, origin, questions, allowMissing) {
   });
   stage = "加载实时语音页面";
   await page.goto(origin, { timeout: 10000 });
+  if (withImage) {
+    stage = "准备白底蓝色圆形图片";
+    // 固定测试图在隔离的测试页面中生成，不读取用户相册或剪贴板。
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 320;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0,0,320,320);
+      ctx.fillStyle = "#2143eb";
+      ctx.beginPath();
+      ctx.arc(160,160,105,0,2*Math.PI);
+      ctx.fill();
+      return canvas.toDataURL().split(",")[1];
+    });
+    const selected = page.waitForEvent("filechooser", { timeout: 5000 });
+    await page.locator("#add").click({ timeout: 5000 });
+    await (await selected).setFiles({name:"sample.png", mimeType:"image/png", buffer:Buffer.from(png,"base64")});
+    await page.getByRole("button", {name:"配图说话"}).waitFor({ timeout: 6000 });
+  }
   await requireIdle(origin);
   stage = "等待模型会话和模拟麦克风";
   await page.locator("#start").click({ timeout: 5000 });
@@ -162,6 +182,12 @@ async function checkPage(page, origin, questions, allowMissing) {
   await page.evaluate(wav => window.injectQuestion({ wav, second: false }), questions[0]);
   await waitFor(() => audioProbe.errors || (audioProbe.responses[0]?.peak > 0.01 &&
     document.querySelector('.assistant .body[data-has-text="true"]')?.textContent.trim()), 60000);
+  if (withImage) {
+    stage = "检查首轮语音是否引用图片内容";
+    const reply = await page.locator(".assistant .body").first().textContent();
+    if (!/蓝|藍/.test(reply) || !/圆|圓/.test(reply) ||
+        await page.locator(".msg.user .message-images img").count() !== 1) throw new Error();
+  }
   await page.waitForTimeout(250);
   stage = "注入第二轮语音并等待新回答";
   await page.evaluate(wav => window.injectQuestion({ wav, second: true }), questions[1]);
@@ -211,7 +237,7 @@ async function summary(page, browserErrors) {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { "allow-missing-captions": { type: "boolean" }, help: { type: "boolean" } },
+    options: { "allow-missing-captions": { type: "boolean" }, "with-image": {type:"boolean"}, help: { type: "boolean" } },
   });
   if (values.help) { console.log(usage); return; }
   if (positionals.length !== 2) { console.error(usage); throw new Error(); }
@@ -238,7 +264,7 @@ async function main() {
     try {
       let completed = false;
       try {
-        await checkPage(page, url.origin, questions, allowMissing);
+        await checkPage(page, url.origin, questions, allowMissing, values["with-image"]);
         completed = true;
       } catch {
         // 页面超时或上游错误也要保留已完成阶段的统计。

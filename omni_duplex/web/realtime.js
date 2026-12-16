@@ -6,6 +6,21 @@ const statusNode = element("#status");
 const resumeButton = element("#resume");
 const sampleRate = 24000;
 let currentSession;
+const syncUI = () => window.OmniUI?.sync?.();
+const imageParts = images => images.map(({ url }) => ({ type: "input_image", image_url: url }));
+const imageSize = images => images.reduce((n, image) => n + image.url.length, 0);
+const maxImages = 8;
+const maxImageBytes = 4 * 1024 ** 2;
+
+function readDraft() {
+  return {text: element("#text").value, images: [...(window.OmniUI?.files?.images || [])]};
+}
+
+// 图片可被移除后重新添加。即使压缩内容相同，也应当视为新草稿。
+function sameImages(images, files) {
+  const current = files?.images || [];
+  return !files?.busy && current.length === images.length && current.every((image, i) => image === images[i]);
+}
 
 function renderMessage(message, role, text, partial = false, hasText = true) {
   if (!message) {
@@ -20,10 +35,14 @@ function renderMessage(message, role, text, partial = false, hasText = true) {
     chat.appendChild(box);
     message = { box, body, label };
   }
+  message.text = text;
+  message.role = role;
+  message.partial = partial;
+  message.hasText = hasText;
   message.body.textContent = text;
   message.body.dataset.hasText = String(hasText);
   message.box.classList.toggle("partial", partial);
-  chat.scrollTop = chat.scrollHeight;
+  window.OmniUI?.message?.(message);
   return message;
 }
 
@@ -260,7 +279,8 @@ class VoiceTurns {
       return false;
     }
     if (this.active) this.finish(this.active.id, false);
-    const turn = { message: renderMessage(null, "user", "正在听…", true, false) };
+    const turn = { message: renderMessage(this.prepared, "user", "正在听…", true, false) };
+    this.prepared = null;
     this.active = this.latest = turn;
     this.bind(turn, id);
     return true;
@@ -305,6 +325,7 @@ class VoiceTurns {
           return;
         }
         input.value = turn.hasText ? turn.message.body.textContent : "";
+        syncUI();
         input.focus?.();
         input.select?.();
         statusNode.textContent = "请核对文字，点击发送后才会重新提问。";
@@ -316,6 +337,10 @@ class VoiceTurns {
   }
 
   abandon() {
+    if (this.prepared) {
+      renderMessage(this.prepared, "user", "图片已加入上下文", false, false);
+      this.prepared = null;
+    }
     for (const turn of [...this.stopped, this.active]) {
       if (!turn || turn.committed) continue;
       turn.abandoned = true;
@@ -383,6 +408,15 @@ function assistantText(response) {
 }
 
 class RealtimeSession {
+  constructor(voice) {
+    this.voice = voice;
+    // 连接握手期间允许编辑下一条，首发只使用点击时的内容。
+    this.initialDraft = readDraft();
+    this.history = window.OmniUI?.history?.() || [];
+    this.imageCount = 0;
+    this.imageBytes = 0;
+    this.supportsImages = true;
+  }
   turns = new VoiceTurns();
   seen = new Set();
   completed = new Set();
@@ -396,6 +430,7 @@ class RealtimeSession {
     this.timeline.push(new Date().toTimeString().slice(0, 8) + "  " + fact);
     if (this.timeline.length > 36) this.timeline.shift();
     element("#trace").textContent = this.timeline.join("\n");
+    syncUI();
   }
 
   start() {
@@ -411,13 +446,23 @@ class RealtimeSession {
       } catch (error) {
         notify("处理实时消息失败，请检查音频格式或服务连接。");
         console.error(error);
+      } finally {
+        syncUI();
       }
     };
     this.socket.onclose = () => this.close("连接已断开，请重新开始对话。");
   }
 
   send(event) {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(event));
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    try {
+      this.socket.send(JSON.stringify(event));
+      return true;
+    } catch {
+      // 断线恰好发生在状态检查之后时，不消费草稿或把附件标为已发送。
+      if (currentSession === this) window.OmniUI?.toast?.("连接异常，消息未发送，请重新连接。");
+      return false;
+    }
   }
 
   waitForReply(row) {
@@ -430,6 +475,12 @@ class RealtimeSession {
       if (currentSession !== this || (this.waiting !== row && this.active?.question !== row)) return;
       if (this.active?.hasAudio || this.active?.message) return;
       this.trace("等待回答超过 15 秒");
+      if (this.waiting === row && row.manual) {
+        this.settle(row, "未收到模型确认，请重新发送");
+        // 无 response_id 时无法安全取消。静音聊天下次发送重新建连，通话中保留麦克风。
+        if (!this.voice) return this.close("未收到模型确认，下次发送时将重新连接。");
+        syncUI();
+      }
       setNote(row, "仍未收到回答，可以改字重问");
       if (!this.turns.active) statusNode.textContent = "等待回答超时，可以继续说话";
     }, 15000);
@@ -444,21 +495,21 @@ class RealtimeSession {
 
   async connect() {
     if (currentSession !== this) return;
-    statusNode.textContent = "正在连接语音模型…";
+    statusNode.textContent = "正在连接模型…";
     this.send({
       type: "session.update",
       session: {
         model: "Qwen3-Omni-30B",
         // 当前上游可能把整段 PCM 一次发回，长回答会触发待播放输出上限。
-        instructions: [
+        instructions: this.voice ? [
           "你是 OmniDuplex 中文语音助手。用简体中文自然直接回答最新问题，通常一两句、四十字以内。长故事分段讲。",
           "结合上文理解追问，用户要求解释时直接说明刚才的内容。听不清、缩写有歧义时先简短确认，不能用笑声或空话代替回答。",
-          "本页面支持语音问答、文字输入、语音转写（ASR）和播报打断。语音识别是 ASR，和 ASMR 不同。听不清缩写就问用户指哪一个。",
+          "本页面支持语音问答、图片理解、文字输入、语音转写（ASR）和播报打断。结合提供的图片回答。语音识别是 ASR，和 ASMR 不同。听不清缩写就问用户指哪一个。",
           "采集时仅向浏览器请求降噪和回声消除，效果取决于设备，不能保证消除噪声。",
           "没有控制设备、调音效、切换模式或执行外部操作的工具，不要声称支持或已执行这些操作。",
-        ].join(""),
-        max_response_output_tokens: 80,
-        modalities: ["audio", "text"],
+        ].join("") : "你是 OmniDuplex 多模态助手。用简体中文回答，结合上下文和用户提供的图片。看不清就说明不确定之处，不要编造细节。需要时用 Markdown 排版。不能执行外部操作。",
+        max_response_output_tokens: this.voice ? 80 : 1024,
+        modalities: this.voice ? ["audio", "text"] : ["text"],
         audio: {
           input: {
             format: { type: "audio/pcm", rate: sampleRate },
@@ -474,22 +525,61 @@ class RealtimeSession {
     });
   }
 
-  async beginMicrophone() {
+  onReady() {
     // /ws 打开只表示本机代理可用，模型确认会话之前不要上传任何录音。
     if (this.ready || currentSession !== this) return;
     this.ready = true;
     clearTimeout(this.handshake);
     element("#send").disabled = false;
     this.trace("模型会话已就绪");
-    notify("实时会话已建立");
+    const draft = this.initialDraft;
+    this.initialDraft = null;
+    this.restoreHistory(draft.images);
+    this.history = null;
+    if (!this.voice) return this.submit(draft);
+    return this.beginMicrophone(draft);
+  }
+
+  restoreHistory(reserved) {
+    // 优先给本轮留额度，再从近到远选择历史图片。超限时保留同一条中的文字。
+    let count = maxImages - reserved.length;
+    let bytes = maxImageBytes - imageSize(reserved);
+    const items = this.history.slice();
+    for (let i = items.length - 1; i >= 0; i--) {
+      const { content } = items[i];
+      const images = content.filter(p => p.type === "input_image").map(p => ({url:p.image_url}));
+      if (!images.length) continue;
+      const size = imageSize(images);
+      if (!this.supportsImages || images.length > count || size > bytes) {
+        items[i] = {...items[i], content:content.filter(p => p.type !== "input_image")};
+      } else {
+        count -= images.length;
+        bytes -= size;
+        this.recordImages(images);
+      }
+    }
+    // 历史可能从助手开始，或因不支持图片丢失整条问题，不回放孤立的回答。
+    let hasQuestion = false;
+    for (const item of items) {
+      if (item.role === "user") hasQuestion = item.content.length > 0;
+      if (!item.content.length || (item.role === "assistant" && !hasQuestion)) continue;
+      this.send({ type: "conversation.item.create", item });
+      if (item.role === "assistant") hasQuestion = false;
+    }
+  }
+
+  async beginMicrophone(draft) {
+    if (this.stream || this.requesting || currentSession !== this) return;
+    this.requesting = true;
     statusNode.textContent = "连接成功，等待麦克风授权";
+    syncUI();
     try {
       const context = this.playback.context;
       if (!context) throw new Error("Web Audio unavailable");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-      if (currentSession !== this) {
+      if (currentSession !== this || this.socket.readyState !== WebSocket.OPEN) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
@@ -502,11 +592,22 @@ class RealtimeSession {
       this.input.connect(this.processor);
       this.processor.connect(this.sink);
       this.sink.connect(context.destination);
+      // 从静音聊天升级时，权限被拒绝或设备不可用就保留原本的文字模式。
+      if (!this.voice) {
+        this.voice = true;
+        this.connect();
+      }
       statusNode.textContent = "正在听";
+      this.prepareImages(draft);
     } catch {
       if (currentSession !== this) return;
       this.stream?.getTracks().forEach(track => track.stop());
+      this.stream = null;
       statusNode.textContent = "麦克风不可用，可以发送文字";
+      window.OmniUI?.toast?.("没有获得麦克风权限，仍可发送文字和图片。");
+    } finally {
+      this.requesting = false;
+      syncUI();
     }
   }
 
@@ -538,10 +639,14 @@ class RealtimeSession {
     element("#send").disabled = true;
     resumeButton.hidden = true;
     statusNode.textContent = message;
+    if (message !== "已结束" && (this.voice || this.waiting || this.active || !this.everSent)) {
+      window.OmniUI?.toast?.(message);
+    }
+    syncUI();
   }
 
   capture(samples) {
-    if (currentSession !== this) return;
+    if (currentSession !== this || this.muted) return;
     let power = 0;
     let audible = 0;
     for (const sample of samples) {
@@ -614,22 +719,70 @@ class RealtimeSession {
     statusNode.textContent = "已打断，正在听";
   }
 
-  submit() {
+  acceptImages(images) {
+    if (!images.length) return true;
+    if (!this.supportsImages || this.imageCount + images.length > maxImages || this.imageBytes + imageSize(images) > maxImageBytes) {
+      window.OmniUI?.toast?.(this.supportsImages ? "本次会话的图片容量已满，请新建对话后再发送。" : "当前模型不支持图片，请切换服务或移除图片。");
+      return false;
+    }
+    return true;
+  }
+
+  recordImages(images) {
+    this.imageCount += images.length;
+    this.imageBytes += imageSize(images);
+  }
+
+  prepareImages(draft) {
+    const files = window.OmniUI?.files;
+    const { images } = draft;
+    // 授权麦克风不代表同意上传授权期间新增的图片，图文混合草稿也只手动提交。
+    if (!this.stream || !images.length || draft.text.trim() || element("#text").value.trim() ||
+        !sameImages(images, files) || this.socket.readyState !== WebSocket.OPEN ||
+        this.waiting?.manual || !this.acceptImages(images)) return;
+    this.interrupt();
+    this.turns.abandon();
+    this.send({ type: "input_audio_buffer.clear" });
+    // 图片单独进入视觉上下文，下一段语音由 VAD 触发唯一一次回答。
+    if (!this.send({ type:"conversation.item.create", item:{type:"message",role:"user",content:imageParts(images)} })) return;
+    this.recordImages(images);
+    const row = this.turns.prepared = renderMessage(null, "user", "图片已就绪，请说出问题…", true, false);
+    row.images = images;
+    window.OmniUI?.message?.(row);
+    files.clear();
+    this.trace("图片已加入语音上下文");
+  }
+
+  submit(draft = readDraft()) {
     const input = element("#text");
-    const text = input.value.trim();
-    if (!text || !this.ready || this.socket.readyState !== WebSocket.OPEN) return;
+    const files = window.OmniUI?.files;
+    const {images} = draft;
+    const text = draft.text.trim() || (images.length ? "请描述图中的内容，并指出值得注意的细节。" : "");
+    if (!text || !this.ready || this.socket.readyState !== WebSocket.OPEN || !this.acceptImages(images)) return;
+    // 只有收到 response.created 后才有可取消的 ID，提前二次提交会把前一轮回答绑到新问题。
+    if (this.waiting?.manual) {
+      window.OmniUI?.toast?.("上一条消息正在提交，请稍候再发送。");
+      return;
+    }
     this.playback.resume();
     this.interrupt();
     this.turns.abandon();
     this.send({ type: "input_audio_buffer.clear" });
-    this.waitForReply(renderMessage(null, "user", text));
-    this.send({
+    if (!this.send({
       type: "conversation.item.create",
-      item: { type: "message", role: "user", content: [{ type: "input_text", text }] },
-    });
-    this.send({ type: "response.create" });
-    input.value = "";
+      item: { type: "message", role: "user", content: [...imageParts(images), { type: "input_text", text }] },
+    }) || !this.send({ type: "response.create" })) return;
+    const row = renderMessage(null, "user", text);
+    row.manual = true;
+    row.images = images;
+    this.everSent = true;
+    this.recordImages(images);
+    if (images.length) window.OmniUI?.message?.(row);
+    this.waitForReply(row);
+    if (input.value === draft.text) input.value = "";
+    if (images.length && sameImages(images, files)) files.clear();
     statusNode.textContent = "正在处理…";
+    syncUI();
   }
 
   receive(event) {
@@ -654,10 +807,13 @@ class RealtimeSession {
       renderMessage(row, "assistant", text);
       return;
     }
+    if (event.type === "session.created" || event.type === "session.updated") {
+      this.supportsImages = event.session?.capabilities?.supports_image_input ?? this.supportsImages;
+    }
     switch (event.type) {
       case "session.created":
         this.playback.configure(event.session);
-        return this.beginMicrophone();
+        return this.onReady();
       case "session.updated": {
         this.playback.configure(event.session);
         const vad = event.session?.audio?.input?.turn_detection ?? event.session?.turn_detection;
@@ -711,7 +867,7 @@ class RealtimeSession {
     switch (event.type) {
       case "response.output_audio.delta":
       case "response.audio.delta":
-        if (this.playback.queuePCM(event.delta, event.sample_rate_hz, response)) {
+        if (this.voice && this.playback.queuePCM(event.delta, event.sample_rate_hz, response)) {
           if (!response.hasAudio && response.question) {
             this.trace("提交到有效音频首包 " + (Date.now() - response.question.sentAt) + " 毫秒");
           }
@@ -786,26 +942,47 @@ class RealtimeSession {
       }
     }
     // 只在完整响应结束且整轮没有可用 PCM 时朗读一次。
-    if (!cancelled && !response.hasAudio && text) this.playback.speak(text, response.message);
+    if (this.voice && !cancelled && !response.hasAudio && text) this.playback.speak(text, response.message);
   }
 }
 
-element("#start").onclick = () => {
+function openSession(voice) {
   if (currentSession) return;
-  currentSession = new RealtimeSession();
+  currentSession = new RealtimeSession(voice);
   element("#start").disabled = true;
   element("#stop").disabled = false;
   statusNode.textContent = "连接中…";
   try {
     currentSession.start();
+    syncUI();
   } catch {
     currentSession.close("无法启动语音，请检查浏览器权限后重试。");
   }
+}
+element("#start").onclick = () => {
+  if (window.OmniUI?.files?.busy) return;
+  if (!currentSession) return openSession(true);
+  const session = currentSession;
+  if (!session.ready || session.requesting || session.socket.readyState !== WebSocket.OPEN) return;
+  const draft = readDraft();
+  if (session.stream) return session.prepareImages(draft);
+  session.interrupt();
+  session.playback.resume();
+  return session.beginMicrophone(draft);
 };
 element("#stop").onclick = () => currentSession?.close();
-element("#send").onclick = () => currentSession?.submit();
+element("#send").onclick = () => {
+  const files = window.OmniUI?.files;
+  if (files?.busy || (!element("#text").value.trim() && !files?.images.length)) return;
+  if (!currentSession) return openSession(false);
+  currentSession.submit();
+};
 element("#text").onkeydown = event => {
-  if (event.key === "Enter" && !event.isComposing) currentSession?.submit();
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229 &&
+      (event.metaKey || event.ctrlKey || window.OmniUI?.enterSend?.() !== false)) {
+    event.preventDefault();
+    element("#send").onclick();
+  }
 };
 resumeButton.onclick = () => currentSession?.playback.resume();
 window.addEventListener("pagehide", () => currentSession?.close());

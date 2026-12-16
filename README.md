@@ -1,11 +1,13 @@
 # OmniDuplex
 
-面向 Omni 模型的实时语音交互工程原型，包含浏览器语音页面、WebSocket 实时代理，以及独立的 HTTP/SSE 多模态网关。项目聚焦模型之外的交互链路：麦克风采集、音频播放、打断取消、会话回收与轮次展示。
+OmniDuplex 是一个支持图片、文字和全双工语音的多模态聊天工作区。浏览器通过本机 WebSocket 代理连接 Omni 模型。项目还提供独立的 HTTP/SSE 网关。
 
 > 已联调 Qwen3-Omni 的 Duplex 接口。页面支持播放中插话、按轮次补字幕和断线回收。当前部署由服务端 VAD 判定一句话结束，实测每轮语音经常整段返回。物理设备、回声和多用户限制见[问题清单](docs/STATUS.md)。
 
 ## 项目亮点
 
+- **同一对话里看图和说话**　上传、粘贴或拖入图片后，可以打字提问，也可以点击“配图说话”。仅发送文字和图片时不请求麦克风权限。
+- **对话工作区**　支持浅色、深色和窄屏布局。可以新建和搜索对话、预览图片、复制回答和代码、导出对话文字。会话和草稿只保存在当前页面，可在同一页切换回来接着聊。
 - **两种模型接入路径**　实时代理透传 Realtime WebSocket 事件；HTTP 网关适配 JSON、SSE、普通文本和 OpenAI 兼容请求。
 - **流式音频链路**　浏览器采集单声道音频并编码为 PCM16，实时路径以 24 kHz 分片上行；收到音频增量后通过 Web Audio 排队播放。
 - **打断与播放反馈**　立即停止本地排队音频，按响应 ID 隔离迟到的数据，并按浏览器音频时钟向支持的上游报告已播放位置。
@@ -22,7 +24,7 @@
 
 ```mermaid
 flowchart LR
-    B[浏览器：麦克风 / 文本 / 音频播放] <-->|Realtime 事件| P[FastAPI WebSocket 代理]
+    B[浏览器 · 图片 / 麦克风 / 文本 / 音频播放] <-->|Realtime 事件| P[FastAPI WebSocket 代理]
     P <-->|服务端凭据鉴权| O[Omni Realtime 服务]
     C[浏览器 / 自定义客户端] <-->|音频片段 / 文本 / 图像帧| G[HTTP 多模态网关]
     G <-->|JSON / SSE| H[Omni HTTP 服务]
@@ -52,7 +54,7 @@ uv run --locked --env-file .env.local python -m uvicorn omni_duplex.realtime_pro
   --host 127.0.0.1 --port 8765
 ```
 
-打开 <http://127.0.0.1:8765/>，点击“开始对话”并允许麦克风。建议先戴耳机，请助手讲一小段故事，再在播报时问“三加五等于几”。旧声音应立即停止，页面应出现第二轮问答。
+打开 <http://127.0.0.1:8765/>。文字和图片可直接发送。点击“语音对话”并允许麦克风，即可边听边说。也可以先添加图片，再点击“配图说话”，等页面提示就绪后直接问图中的内容。建议先戴耳机，请助手讲故事，再在播报时问“三加五等于几”，检查旧声音是否停止、新问题是否单独成轮。
 
 使用已配置阿里云 CLI 的 EAS 实例时，可以通过启动器读取运行中实例的地址和凭据。若上游没有输入转写，安装 `asr` 可选依赖并配置 `OMNI_LOCAL_ASR_MODEL`。示例见[启动与本机转写](omni_duplex/RUN_REALTIME_PROXY.md)。
 
@@ -82,7 +84,7 @@ uv run --locked --env-file .env.local python -m uvicorn src.omni_duplex_gateway.
 
 ```bash
 uv run --locked pytest -q
-node --test tests/realtime_ui.cjs
+node --test tests/realtime_ui.cjs tests/attachments.cjs tests/markdown.cjs tests/workspace.cjs
 uv run --locked python -m compileall -q src omni_duplex
 ```
 

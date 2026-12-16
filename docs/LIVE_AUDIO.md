@@ -12,6 +12,8 @@ export NODE_PATH="$HOME/.local/share/omni-browser/node_modules"
 node scripts/check_live_audio.cjs first.wav second.wav
 ```
 
+要联合验证图片和语音，第一段可说“请先说出图片里图形的颜色和形状，然后围绕它讲一个有趣的童话故事”。第二段仍用打断提问。执行 `node scripts/check_live_audio.cjs --with-image image-story.wav second.wav`。工具生成白底蓝色圆形测试图，通过页面上传并点击“配图说话”，要求首轮显示图片且答案同时提到蓝色和圆形，再执行双轮音频检查。此模式会把合成图送到配置的模型服务。
+
 `OMNI_CHECK_URL` 默认是 `http://127.0.0.1:8765`，仅接受 `127.0.0.1`、`localhost` 或 `[::1]` 的 HTTP(S) 根地址。可通过 `OMNI_CHROME_PATH` 指定本机 Chrome 或 Chromium 可执行文件。若当前上游与代理都未提供语音转写，附加 `--allow-missing-captions` 可单独验收语音链路，结果仍会报告实际字幕数量。
 
 工具使用无头静音浏览器，把 WAV 注入模拟麦克风，经过真实页面的采集、WebSocket 通信和 Web Audio 渲染。第一轮有可测信号与助手文字后，等待约 250 毫秒再注入第二段。脚本仅输出 JSON 统计，不保存音频、聊天原文、截图或原始事件。

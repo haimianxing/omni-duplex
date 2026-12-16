@@ -30,12 +30,12 @@ class Element {
   addEventListener(type, handler) { this["on" + type] = handler; }
 }
 
-async function page({ microphone = true, handshake = true } = {}) {
+async function page({ microphone = true, handshake = true, initialText, images = [], history = [] } = {}) {
   const elements = {};
   const el = selector => elements[selector] ??= new Element();
   const sent = [], nodes = [], spoken = [], sockets = [], timers = new Set();
   const gain = { gain: {}, connect() {}, disconnect() {} };
-  let processor, context;
+  let processor, context, requests = 0;
   class Socket {
     static OPEN = 1;
     readyState = 1;
@@ -68,10 +68,17 @@ async function page({ microphone = true, handshake = true } = {}) {
     }
   }
   const globals = {
+    OmniUI: {
+      files: { images, clear() { this.images = []; } },
+      history: () => history,
+      toast(message) { el("#toast").textContent = message; },
+    },
     atob, btoa, console, AudioContext, WebSocket: Socket,
     location: { protocol: "http:", host: "localhost" },
     document: { querySelector: el, createElement: () => new Element() },
     navigator: { mediaDevices: { async getUserMedia() {
+      requests++;
+      if (typeof microphone === "function") await microphone();
       if (!microphone) throw new Error("mic unavailable");
       return { getTracks: () => [] };
     } } },
@@ -87,7 +94,11 @@ async function page({ microphone = true, handshake = true } = {}) {
   globals.window = globals;
   vm.runInNewContext(script, globals, { filename: "realtime.js" });
   async function start() {
-    await el("#start").onclick();
+    if (initialText === undefined) await el("#start").onclick();
+    else {
+      el("#text").value = initialText;
+      await el("#send").onclick();
+    }
     assert.equal(context.state, "running");
     await sockets.at(-1).onopen();
     if (handshake) await sockets.at(-1).onmessage({ data: JSON.stringify({ type: "session.created", session: {} }) });
@@ -97,6 +108,8 @@ async function page({ microphone = true, handshake = true } = {}) {
     data: JSON.stringify({ type, ...data }),
   });
   return {
+    get requests() { return requests; },
+    shell: globals.OmniUI,
     sent, nodes, spoken, sockets, el, start, emit,
     get context() { return context; },
     expire() { for (const timer of [...timers]) { timers.delete(timer); timer(); } },
@@ -614,4 +627,246 @@ test("echo: blocked audio context can be distinguished from missing audio", asyn
   ui.context.state = "running";
   ui.context.onstatechange();
   assert.match(ui.el("#trace").textContent, /播放恢复/);
+});
+
+const photo = {url:"data:image/jpeg;base64,/9j/AQ==", name:"图片.jpg", width:1, height:1};
+const itemsOf = ui => ui.sent.filter(event => event.type === "conversation.item.create").map(event => event.item);
+
+test("text: typed first turn opens a silent session without microphone or system speech", async () => {
+  const ui = await page({initialText:"你好"});
+  assert.equal(ui.requests, 0);
+  assert.deepEqual([...ui.sent[0].session.modalities], ["text"]);
+  assert.equal(itemsOf(ui).length, 1);
+  assert.equal(itemsOf(ui)[0].content[0].text,"你好");
+  ui.create("r"); ui.text("r","答复"); ui.done("r");
+  assert.equal(ui.spoken.length,0);
+  assert.deepEqual(ui.messages("assistant"),["答复"]);
+  await ui.el("#start").onclick();
+  assert.equal(ui.requests,1);
+  assert.equal(ui.sockets.length,1);
+  assert.ok(ui.sent.filter(e=>e.type==="session.update").at(-1).session.modalities.includes("audio"));
+});
+
+test("text: image and text go in one user item, once, after connection with no audio capture", async () => {
+  const ui = await page({initialText:"哪张更亮？",images:[photo,photo]});
+  const parts = itemsOf(ui)[0].content;
+  assert.deepEqual(Array.from(parts,p=>p.type),["input_image","input_image","input_text"]);
+  assert.equal(parts[0].image_url,photo.url);
+  assert.equal(parts[2].text,"哪张更亮？");
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+  assert.equal(ui.requests,0);
+  assert.equal(ui.shell.files.images.length,0);
+  ui.create("first"); ui.text("first","第一张。"); ui.done("first");
+  ui.submit("再说一次");
+  assert.equal(itemsOf(ui)[1].content.length,1);
+});
+
+test("text: image-only message uses an explicit visual question and never drops a rejected attachment", async () => {
+  const ui = await page({initialText:"",images:[photo]});
+  assert.match(itemsOf(ui)[0].content.at(-1).text,/图/);
+  ui.create("first"); ui.text("first","一张照片。"); ui.done("first");
+  ui.emit("session.updated",{session:{capabilities:{supports_image_input:false}}});
+  ui.shell.files.images = [photo];
+  ui.submit("这是什么");
+  assert.equal(itemsOf(ui).length,1);
+  assert.equal(ui.shell.files.images.length,1);
+  assert.match(ui.el("#toast").textContent,/图片/);
+});
+
+test("text: image plus voice waits for VAD, no duplicate question, no upload on mic denial", async () => {
+  const ui = await page({images:[photo]});
+  assert.equal(itemsOf(ui)[0].content[0].image_url,photo.url);
+  assert.ok(!ui.sent.some(e=>e.type==="response.create"));
+  ui.speak("q"); ui.commit("q"); ui.asr("q","这是什么？");
+  assert.deepEqual(ui.messages("user"),["这是什么？"]);
+  const noMic = await page({images:[photo],microphone:false});
+  assert.equal(itemsOf(noMic).length,0);
+  assert.equal(noMic.shell.files.images.length,1);
+});
+
+test("text: new socket restores a bounded chat context once without requesting extra answers", async () => {
+  const history = [{type:"message",role:"user",content:[{type:"input_text",text:"蓝色"}]},
+                   {type:"message",role:"assistant",content:[{type:"output_text",text:"是蓝色。"}]}];
+  const ui=await page({initialText:"刚才是什么颜色？",history});
+  await ui.emit("session.created",{session:{}});
+  assert.deepEqual(itemsOf(ui).map(i=>i.role),["user","assistant","user"]);
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+});
+
+test("text: Shift Enter and composing never submit the current draft", async () => {
+  const ui = await page();
+  const input=ui.el("#text");
+  input.value="保留";
+  input.onkeydown({key:"Enter",shiftKey:true,preventDefault(){}});
+  input.onkeydown({key:"Enter",isComposing:true,preventDefault(){}});
+  assert.equal(itemsOf(ui).length,0);
+  input.onkeydown({key:"Enter",preventDefault(){}});
+  assert.equal(itemsOf(ui).length,1);
+});
+
+test("race: first send owns its original draft, not later input or attachments", async () => {
+  const ui = await page({initialText:"第一条", images:[photo], handshake:false});
+  const next = {...photo, url:photo.url + "new"};
+  ui.el("#text").value = "第二条草稿";
+  ui.shell.files.images = [next];
+  await ui.emit("session.created", {session:{}});
+  assert.deepEqual(itemsOf(ui)[0].content.map(p=>p.image_url || p.text), [photo.url,"第一条"]);
+  assert.equal(ui.el("#text").value, "第二条草稿");
+  assert.deepEqual(ui.shell.files.images,[next]);
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+});
+
+test("race: decoding the next attachment cannot suppress or clear a pending first message", async () => {
+  const ui = await page({initialText:"已经发送",handshake:false});
+  ui.shell.files.busy = true;
+  ui.shell.files.clear = () => assert.fail("must not discard the new attachment");
+  await ui.emit("session.created", {session:{}});
+  assert.equal(itemsOf(ui)[0]?.content[0].text,"已经发送");
+  assert.equal(ui.el("#text").value,"");
+});
+
+test("race: opening the microphone never auto-uploads a changed or mixed draft", async () => {
+  for (const changed of ["text","attachment","preexisting"]) {
+    let grant;
+    const ui = await page({handshake:false, images:[photo], microphone:()=>new Promise(r=>{ grant=r; })});
+    if (changed === "preexisting") ui.el("#text").value = "待发文字";
+    const ready = ui.emit("session.created",{session:{}});
+    if (changed === "text") ui.el("#text").value = "新增文字";
+    if (changed === "attachment") ui.shell.files.images = [{...photo}];
+    grant();
+    await ready;
+    assert.equal(itemsOf(ui).length,0,changed);
+    assert.equal(ui.shell.files.images.length,1);
+  }
+});
+
+test("race: closing socket cannot consume a voice image or display a fake success", async () => {
+  const ui = await page();
+  ui.shell.files.images = [photo];
+  ui.sockets[0].readyState = 2;
+  await ui.el("#start").onclick();
+  assert.equal(itemsOf(ui).length,0);
+  assert.equal(ui.shell.files.images.length,1);
+  assert.deepEqual(ui.messages("user"),[]);
+});
+
+test("text: reject a repeat before response.created, preserve the draft, allow explicit interruption after it", async () => {
+  const ui = await page({initialText:"第一条"});
+  ui.shell.files.images = [photo];
+  ui.submit("第二条");
+  ui.el("#text").onkeydown({key:"Enter",preventDefault(){}});
+  assert.equal(itemsOf(ui).length,1);
+  assert.equal(ui.el("#text").value,"第二条");
+  assert.equal(ui.shell.files.images.length,1);
+  ui.create("original"); ui.text("original","首轮答复");
+  ui.el("#send").onclick();
+  assert.deepEqual(itemsOf(ui).map(i=>i.content.at(-1).text),["第一条","第二条"]);
+  assert.deepEqual(ui.sent.filter(e=>e.type==="response.cancel").map(e=>e.response_id),["original"]);
+  ui.done("original","cancelled");
+  ui.create("second"); ui.text("second","次轮答复"); ui.done("second");
+  assert.deepEqual(ui.messages("assistant"),["首轮答复","次轮答复"]);
+});
+
+test("text: microphone denial after text chat keeps the existing chat silent", async () => {
+  const ui = await page({initialText:"首轮",microphone:false});
+  ui.create("r1"); ui.text("r1","答复"); ui.done("r1");
+  await ui.el("#start").onclick();
+  assert.deepEqual(ui.sent.filter(e=>e.type==="session.update").at(-1).session.modalities,["text"]);
+  ui.submit("下一轮"); ui.create("r2"); ui.text("r2","继续"); ui.done("r2");
+  assert.equal(ui.requests,1);
+  assert.equal(ui.sockets.length,1);
+  assert.deepEqual(ui.spoken,[]);
+});
+
+test("text: restored history reserves image capacity for the current question and keeps newest images", async () => {
+  const history = [];
+  for (let i=0;i<4;i++) {
+    const content = Array.from({length:2}, () => ({type:"input_image",image_url:photo.url+i}));
+    content.push({type:"input_text",text:"旧问题"+i});
+    history.push({type:"message",role:"user",content},
+      {type:"message",role:"assistant",content:[{type:"output_text",text:"答案"+i}]});
+  }
+  const ui = await page({initialText:"新问题",images:[photo,photo],history});
+  const items = itemsOf(ui);
+  const urls = items.flatMap(i=>i.content).filter(p=>p.type==="input_image").map(p=>p.image_url);
+  assert.equal(items.at(-1).content.at(-1).text,"新问题");
+  assert.deepEqual(urls,[1,1,2,2,3,3].map(i=>photo.url+i).concat(photo.url,photo.url));
+  assert.equal(items[0].content.at(-1).text,"旧问题0");
+  assert.equal(history[0].content.length,3);
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+});
+
+test("text: unsupported historical pictures retain text without orphan assistant replies", async () => {
+  const image = {type:"input_image",image_url:photo.url};
+  const history = [
+    {type:"message",role:"user",content:[image]},
+    {type:"message",role:"assistant",content:[{type:"output_text",text:"孤立回答"}]},
+    {type:"message",role:"user",content:[image,{type:"input_text",text:"旧问题"}]},
+    {type:"message",role:"assistant",content:[{type:"output_text",text:"有问题的回答"}]},
+  ];
+  const ui = await page({initialText:"继续",handshake:false,history});
+  await ui.emit("session.created",{session:{capabilities:{supports_image_input:false}}});
+  assert.deepEqual(itemsOf(ui).map(i=>i.content.at(-1).text),["旧问题","有问题的回答","继续"]);
+});
+
+test("text: disabled Enter-to-send respects newline, composition and platform shortcuts", async () => {
+  for (const modifier of ["metaKey","ctrlKey"]) {
+    const ui = await page();
+    ui.shell.enterSend = () => false;
+    const input = ui.el("#text");
+    input.value = "换行";
+    const key = {key:"Enter",preventDefault(){ assert.fail("unexpected submit"); }};
+    input.onkeydown(key);
+    input.onkeydown({...key,[modifier]:true,isComposing:true});
+    input.onkeydown({...key,[modifier]:true,keyCode:229});
+    assert.equal(itemsOf(ui).length,0);
+    input.onkeydown({...key,[modifier]:true,preventDefault(){}});
+    assert.equal(itemsOf(ui).length,1);
+  }
+});
+
+test("race: an unconfirmed text send cannot block retries forever or consume the next reply", async () => {
+  const ui = await page({initialText:"第一条"});
+  const previous = ui.sockets[0];
+  ui.el("#text").value = "保留的草稿";
+  ui.expire();
+  assert.equal(ui.el("#text").value, "保留的草稿");
+  assert.equal(ui.sent.filter(e=>e.type==="response.create").length,1);
+  ui.el("#send").onclick();
+  assert.equal(ui.sockets.length,2);
+  await ui.sockets[1].onopen();
+  await ui.emit("session.created",{session:{}});
+  await previous.onmessage({data:JSON.stringify({type:"response.created",response:{id:"late"}})});
+  await previous.onmessage({data:JSON.stringify({type:"response.text.done",response_id:"late",text:"过期回答"})});
+  ui.create("second"); ui.text("second","新回答"); ui.done("second");
+  assert.deepEqual(ui.messages("assistant"),["新回答"]);
+  assert.equal(itemsOf(ui).at(-1).content[0].text,"保留的草稿");
+});
+
+test("race: a user retry after an unconfirmed manual send need not close an active microphone", async () => {
+  const ui = await page();
+  ui.submit("第一条"); ui.expire();
+  ui.submit("新问题");
+  assert.equal(ui.sockets.length,1);
+  assert.equal(ui.sockets[0].readyState,1);
+  assert.equal(itemsOf(ui).length,2);
+  ui.frame(0.1);
+  assert.equal(ui.sent.at(-1).type,"input_audio_buffer.append");
+});
+
+test("race: a websocket rejecting an image write never clears the tray", async () => {
+  const ui = await page();
+  ui.shell.files.images = [photo];
+  const socket = ui.sockets[0];
+  const send = socket.send.bind(socket);
+  socket.send = data => {
+    if (JSON.parse(data).type === "conversation.item.create") throw new Error("closed");
+    send(data);
+  };
+  await ui.el("#start").onclick();
+  ui.submit("查看这张图");
+  assert.equal(ui.el("#text").value,"查看这张图");
+  assert.deepEqual(ui.shell.files.images,[photo]);
+  assert.deepEqual(itemsOf(ui),[]);
+  assert.deepEqual(ui.messages("user"),[]);
 });

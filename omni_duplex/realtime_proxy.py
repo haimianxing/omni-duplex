@@ -66,18 +66,21 @@ async def index() -> HTMLResponse:
     return HTMLResponse(HTML_PATH.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 
-@app.get("/realtime.js")
-async def realtime_script() -> Response:
-    return Response(
-        HTML_PATH.with_suffix(".js").read_bytes(),
-        media_type="text/javascript",
-        headers={"Cache-Control": "no-store"},
-    )
-
-
 @app.get("/healthz")
 async def healthz() -> dict[str, bool]:
     return {"ok": True, "active_session": _active_upstream is not None}
+
+
+@app.get("/{asset}")
+async def browser_asset(asset: str) -> Response:
+    # 只发布对话页依赖的资源，避免把目录里的实验页面或临时文件暴露出去。
+    if asset not in {"realtime.js", "workspace.css", "workspace.js", "attachments.js", "markdown.js"}:
+        return Response(status_code=404)
+    return Response(
+        HTML_PATH.with_name(asset).read_bytes(),
+        media_type="text/css" if asset.endswith(".css") else "text/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _is_session_close(raw: str) -> bool:

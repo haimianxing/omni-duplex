@@ -238,3 +238,16 @@ async def test_foreign_page_cannot_replace_a_local_call(endpoint):
         assert rejected.value.response.status_code == 403
         assert len(sessions) == 1
         assert current.close_code is None
+
+
+@pytest.mark.parametrize("asset", ["workspace.css", "workspace.js", "attachments.js", "markdown.js"])
+async def test_chat_ui_only_serves_public_assets(proxy, monkeypatch, tmp_path, asset):
+    monkeypatch.setattr(proxy, "HTML_PATH", tmp_path / "realtime.html")
+    (tmp_path / asset).write_text("/* public */")
+    (tmp_path / "private.js").write_text("not public")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy.app), base_url="http://test") as client:
+        r = await client.get("/" + asset)
+        assert r.status_code == 200 and r.text == "/* public */"
+        assert r.headers["cache-control"] == "no-store"
+        assert r.headers["content-type"].startswith("text/css" if asset.endswith("css") else "text/javascript")
+        assert (await client.get("/private.js")).status_code == 404
