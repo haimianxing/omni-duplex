@@ -9,13 +9,14 @@ from pathlib import Path
 
 import websockets
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from .transcription import create_observer, prewarm
 
 UPSTREAM = os.environ["OMNI_UPSTREAM_WS"]
 TOKEN = os.environ["OMNI_SERVICE_TOKEN"]
 HTML_PATH = Path(__file__).with_name("web") / "realtime.html"
+DEMO_DIR = Path(__file__).resolve().parents[1] / "docs" / "media"
 
 
 @asynccontextmanager
@@ -69,6 +70,16 @@ async def index() -> HTMLResponse:
 @app.get("/healthz")
 async def healthz() -> dict[str, bool]:
     return {"ok": True, "active_session": _active_upstream is not None}
+
+
+@app.get("/demo/{name}")
+async def demo_media(name: str) -> Response:
+    # 录屏复用仓库中的发布素材。FileResponse 支持浏览器分段读取和拖动进度条。
+    allowed = {"walkthrough.mp4", "walkthrough.zh.vtt", "rides.png", "preview.png"}
+    if name not in allowed or not (DEMO_DIR / name).is_file():
+        return Response(status_code=404)
+    media_type = "text/vtt" if name.endswith(".vtt") else None
+    return FileResponse(DEMO_DIR / name, media_type=media_type, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{asset}")

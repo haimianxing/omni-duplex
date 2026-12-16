@@ -870,3 +870,22 @@ test("race: a websocket rejecting an image write never clears the tray", async (
   assert.deepEqual(itemsOf(ui),[]);
   assert.deepEqual(ui.messages("user"),[]);
 });
+
+test("text: switching to voice after a real visual answer keeps the native context and its instructions", async () => {
+  const ui = await page({initialText:"哪天最远？", images:[photo]});
+  ui.create("first"); ui.text("first","周六"); ui.done("first");
+  const before = ui.sent.length;
+  await ui.el("#start").onclick();
+  const updates = ui.sent.slice(before).filter(event => event.type === "session.update");
+  assert.equal(updates.length, 1);
+  // 已初始化视觉上下文的服务拒绝在中途改写指令。这里只改变输出方式和长度。
+  assert.deepEqual(Object.keys(updates[0].session).sort(), ["max_response_output_tokens","modalities"]);
+  assert.ok(updates[0].session.modalities.includes("audio"));
+  assert.equal(updates[0].session.max_response_output_tokens,80);
+  assert.equal(ui.sockets.length,1);
+  assert.equal(itemsOf(ui).length,1);
+  ui.speak("q2"); ui.commit("q2"); ui.asr("q2","再说一次。");
+  ui.create("second"); ui.pcm("second"); ui.text("second","最远是周六。"); ui.done("second");
+  assert.equal(ui.nodes.length,1);
+  assert.deepEqual(ui.messages("assistant"),["周六","最远是周六。"]);
+});

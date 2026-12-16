@@ -251,3 +251,19 @@ async def test_chat_ui_only_serves_public_assets(proxy, monkeypatch, tmp_path, a
         assert r.headers["cache-control"] == "no-store"
         assert r.headers["content-type"].startswith("text/css" if asset.endswith("css") else "text/javascript")
         assert (await client.get("/private.js")).status_code == 404
+
+
+async def test_demo_serves_only_bundled_media_and_honors_video_range(proxy, monkeypatch, tmp_path):
+    monkeypatch.setattr(proxy, "DEMO_DIR", tmp_path, raising=False)
+    (tmp_path / "walkthrough.mp4").write_bytes(b"0123456789")
+    (tmp_path / "rides.png").write_bytes(b"fixture")
+    (tmp_path / "walkthrough.zh.vtt").write_text("WEBVTT\n")
+    (tmp_path / "private.wav").write_bytes(b"must not be served")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=proxy.app), base_url="http://test") as client:
+        clip = await client.get("/demo/walkthrough.mp4", headers={"Range": "bytes=2-5"})
+        assert clip.status_code == 206
+        assert clip.headers["content-type"] == "video/mp4" and clip.content == b"2345"
+        assert (await client.get("/demo/rides.png")).headers["content-type"] == "image/png"
+        assert (await client.get("/demo/walkthrough.zh.vtt")).headers["content-type"].startswith("text/vtt")
+        assert (await client.get("/demo/private.wav")).status_code == 404
+        assert (await client.get("/demo/%2e%2e/realtime_proxy.py")).status_code == 404

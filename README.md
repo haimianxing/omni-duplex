@@ -2,6 +2,20 @@
 
 OmniDuplex 是一个支持图片、文字和全双工语音的多模态聊天工作区。浏览器通过本机 WebSocket 代理连接 Omni 模型。项目还提供独立的 HTTP/SSE 网关。
 
+## 看图提问，开口追问
+
+上传一张骑行图，先用文字问周末的总里程，再让助手读出每天的数据。播报时插话问「哪天骑得最远？」助手停下播报，沿用同一张图回答「周六，48 公里」。
+
+[![在同一段对话里上传图片、打字提问、切换语音并打断播报。点击查看有声实录](docs/media/walkthrough.gif)](docs/media/walkthrough.mp4)
+
+**[28 秒有声实录](docs/media/walkthrough.mp4)** · [桌面和手机截图](docs/DEMO.md) · [下载示例图](docs/media/rides.png)
+
+动图已加速。启动本机代理后，打开右上角的「更多选项 → 使用演示」可播放原速录像、开启中文字幕，或把示例图加入草稿。
+
+| 浅色首页 | 深色图表问答 |
+| :---: | :---: |
+| [![浅色首页和多模态输入框](docs/media/home.png)](docs/media/home.png) | [![从骑行图提取数据并生成表格](docs/media/vision.png)](docs/media/vision.png) |
+
 > 已联调 Qwen3-Omni 的 Duplex 接口。页面支持播放中插话、按轮次补字幕和断线回收。当前部署由服务端 VAD 判定一句话结束，实测每轮语音经常整段返回。物理设备、回声和多用户限制见[问题清单](docs/STATUS.md)。
 
 ## 项目亮点

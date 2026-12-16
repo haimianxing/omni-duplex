@@ -4,6 +4,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const paths = {
+    play:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 8l6 4-6 4Z",
     wave:"M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 9v6",
     panel:"M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM9 4v16",
     new:"M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M17 3a2.47 2.47 0 0 1 3.5 3.5L12 15l-4 1 1-4Z",
@@ -320,6 +321,40 @@
   };
   $("diagnostics").onclick=$("open-trace").onclick=()=>show("details","通话诊断");
   $("settings").onclick=$("open-settings").onclick=()=>show("preferences","偏好设置");
+  const video=$("demo-video");
+  $("open-demo").onclick=()=>{
+    $("demo-error").hidden=true;
+    if (!video.src) {
+      video.poster="/demo/preview.png";
+      $("demo-captions").src="/demo/walkthrough.zh.vtt";
+      video.src="/demo/walkthrough.mp4";
+      $("demo-image").src="/demo/rides.png";
+    }
+    // 打开演示不会申请模型连接，正在通话时默认静音以免外放被麦克风收回。
+    video.muted=!!currentSession?.stream;
+    show("demo","看图提问与语音打断");
+  };
+  dialog.onclose=()=>{ if (video.src) video.pause(); };
+  $("try-demo").onclick=async()=>{
+    const button=$("try-demo"), owner=current;
+    if (button.disabled) return;
+    button.disabled=true;
+    try {
+      if (files.busy || files.images.length>=3) throw new Error("请先等图片处理完毕，并留出一个附件位置。");
+      const r=await fetch("/demo/rides.png",{redirect:"error"});
+      if (!r.ok) throw new Error();
+      const blob=await r.blob();
+      if (!dialog.open || current!==owner || $("demo").hidden) return;
+      await files.add([new File([blob],"本周骑行里程.png",{type:"image/png"})]);
+      if (dialog.open && current===owner) {
+        dialog.close();
+        input.focus();
+      }
+    } catch (error) {
+      $("demo-error").textContent=error.message?.startsWith("请先") ? error.message : "示例图暂时无法加载，请稍后再试。";
+      $("demo-error").hidden=false;
+    } finally { button.disabled=false; }
+  };
   $("new").onclick=()=>choose(fresh());
   $("dismiss").onclick=()=>dialog.close();
   $("close-viewer").onclick=()=>viewer.close();
@@ -378,4 +413,7 @@
   preferences();
   updateList();
   sync();
+  if (window.location?.search && new URLSearchParams(window.location.search).get("demo")==="1") {
+    $("open-demo").onclick();
+  }
 })();

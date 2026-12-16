@@ -106,3 +106,21 @@ test("private conversation titles remain in the sidebar, out of tab history",()=
   assert.equal(document.title,pageTitle);
   assert.equal(nodes.recents.children[0].textContent,"一条私密内容");
 });
+
+test("opening the local demo does not send a message or discard the current draft, closing pauses playback",()=>{
+  const {nodes,ui}=workspace();
+  nodes.text.value="保留这条草稿";
+  nodes.more.setAttribute("aria-controls","actions");
+  nodes.model.setAttribute("aria-controls","model-card");
+  let paused=0;
+  assert.ok(nodes["open-demo"] && nodes["demo-video"]);
+  nodes["demo-video"].pause=()=>paused++;
+  nodes["open-demo"].onclick();
+  assert.ok(nodes.dialog.open);
+  assert.equal(nodes["demo-video"].src,"/demo/walkthrough.mp4");
+  assert.equal(nodes["demo-captions"].src,"/demo/walkthrough.zh.vtt");
+  assert.equal(nodes.text.value,"保留这条草稿");
+  assert.equal(ui.history().length,0);
+  nodes.dialog.onclose();
+  assert.equal(paused,1);
+});

@@ -209,6 +209,21 @@ dialog p { font-size:13px; line-height:1.7; color:var(--sub); margin:5px 0 10px 
 #viewer { width:fit-content; max-width:94vw; max-height:92dvh; padding:0; border:none; background:none; overflow:visible }
 #viewer::backdrop { background:#070810cf }
 #viewer img { display:block; max-width:92vw; max-height:84dvh; border-radius:10px }
+/* 按录屏比例限制弹窗宽度，给操作区留出空间，避免画面两侧出现黑边。 */
+#dialog:has(#demo:not([hidden])) { width:min(890px,calc(100% - 28px),calc(89dvh + 46px)); max-height:94dvh }
+#demo-video { display:block; width:100%; aspect-ratio:1280/820; background:#16161a; border:1px solid var(--line); border-radius:13px }
+#demo p { margin:11px 0; font-size:12px }
+.demo-sample { display:flex; gap:14px; align-items:center; border-radius:14px; background:var(--side); padding:12px }
+.demo-sample img { border-radius:8px; width:98px; aspect-ratio:5/3 }
+.demo-sample div { flex:1; font-size:14px }
+.demo-sample small { display:block; color:var(--sub); margin-top:3px; font-size:12px }
+#demo-error { color:var(--fg) }
+@media(max-width:610px) {
+  #dialog:has(#demo:not([hidden])) { padding:0 13px 13px }
+  .demo-sample { flex-wrap:wrap; gap:10px }
+  .demo-sample img { width:80px }
+  .demo-sample button { width:100% }
+}
 #close-viewer { position:fixed; top:12px; right:12px; background:#ffffffda; border-radius:50%; color:#141414 }
 #toast { position:fixed; z-index:10; left:50%; bottom:42px; transform:translateX(-50%); background:var(--solid); color:var(--invert); border-radius:14px; font-size:14px; padding:11px 19px; width:max-content; max-width:90%; text-align:center; box-shadow:var(--float); pointer-events:none }
 @media(min-width:1450px) { :root { --side-width:270px; --column:790px } }

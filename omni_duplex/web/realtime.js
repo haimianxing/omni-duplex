@@ -507,7 +507,7 @@ class RealtimeSession {
           "本页面支持语音问答、图片理解、文字输入、语音转写（ASR）和播报打断。结合提供的图片回答。语音识别是 ASR，和 ASMR 不同。听不清缩写就问用户指哪一个。",
           "采集时仅向浏览器请求降噪和回声消除，效果取决于设备，不能保证消除噪声。",
           "没有控制设备、调音效、切换模式或执行外部操作的工具，不要声称支持或已执行这些操作。",
-        ].join("") : "你是 OmniDuplex 多模态助手。用简体中文回答，结合上下文和用户提供的图片。看不清就说明不确定之处，不要编造细节。需要时用 Markdown 排版。不能执行外部操作。",
+        ].join("") : "你是 OmniDuplex 多模态助手。用简体中文回答，结合上下文和用户提供的图片。看不清就说明不确定之处，不要编造细节。文字提问需要时用 Markdown 排版。语音提问用一两句自然口语回答，尽量在四十字内，不读排版符号。不能执行外部操作。",
         max_response_output_tokens: this.voice ? 80 : 1024,
         modalities: this.voice ? ["audio", "text"] : ["text"],
         audio: {
@@ -594,8 +594,14 @@ class RealtimeSession {
       this.sink.connect(context.destination);
       // 从静音聊天升级时，权限被拒绝或设备不可用就保留原本的文字模式。
       if (!this.voice) {
+        // 首轮推理后上游已锁定 instructions。复用原连接和视觉上下文，只协商输出。
+        if (!this.send({ type: "session.update", session: {
+          modalities: ["audio", "text"], max_response_output_tokens: 80,
+        } })) {
+          this.close("语音连接中断，请重新连接。");
+          return;
+        }
         this.voice = true;
-        this.connect();
       }
       statusNode.textContent = "正在听";
       this.prepareImages(draft);
