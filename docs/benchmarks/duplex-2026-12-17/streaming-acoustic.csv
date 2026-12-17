@@ -1,0 +1,15 @@
+trial,configuration,speaker_for_input,assistant_volume,echo_only_ms,echo_only_stops,stimulus,gain,local_stop_ms_after_play_request,mic_peak_rms,speech_events,committed_turns,matched_synthetic_captions,protocol_errors
+same_speaker,release_candidate,MacBook Pro,30,1454,0,checkout-first.wav,1.25,3158,0.04629,1,1,0,0
+same_speaker,release_candidate,MacBook Pro,30,1454,0,checkout-second.wav,0.65,,0.02298,1,1,0,0
+same_speaker,release_candidate,MacBook Pro,38,2111,0,soft.wav,0.45,,0.03761,0,0,0,0
+same_speaker,release_candidate,MacBook Pro,48,2108,0,soft.wav,0.45,,0.0112,1,1,0,0
+same_speaker,release_candidate,MacBook Pro,48,2108,0,checkout-second.wav,1.25,,0.01077,1,1,0,0
+separate_speakers,release_candidate,HDMI Q27P1B,30,1457,0,checkout-first.wav,1,,0.02688,0,0,0,0
+separate_speakers,release_candidate,HDMI Q27P1B,38,2108,0,soft.wav,0.65,,0.01223,0,0,0,0
+separate_speakers,release_candidate,HDMI Q27P1B,48,2108,0,soft.wav,0.65,,0.04425,3,3,0,0
+separate_speakers,release_candidate,HDMI Q27P1B,48,2108,0,checkout-second.wav,1,453,0.08528,3,3,0,0
+separate_speakers,longer_soft_speech_candidate,HDMI Q27P1B,30,1460,0,checkout-first.wav,1,3005,0.03928,2,2,0,0
+separate_speakers,longer_soft_speech_candidate,HDMI Q27P1B,30,1460,0,checkout-second.wav,0.65,2480,0.04163,2,2,0,0
+separate_speakers,longer_soft_speech_candidate,HDMI Q27P1B,38,2646,0,soft.wav,0.65,735,0.04352,2,2,0,0
+separate_speakers,longer_soft_speech_candidate,HDMI Q27P1B,38,2646,0,checkout-second.wav,1,869,0.02706,2,2,0,0
+separate_speakers,longer_soft_speech_candidate,HDMI Q27P1B,48,2105,0,soft.wav,0.65,844,0.43905,1,1,0,0

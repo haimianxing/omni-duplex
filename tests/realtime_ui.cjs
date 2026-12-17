@@ -389,6 +389,36 @@ test("race: server VAD owns the cancellation after interrupt_response is confirm
     .map(e => e.type), ["response.cancel"]);
 });
 
+test("race: a confirmed microphone onset stops streamed PCM locally and leaves cancellation to VAD", async () => {
+  const ui = await page();
+  ui.emit("session.updated", { session: { audio: { input: {
+    turn_detection: { type: "server_vad", interrupt_response: true },
+  } } } });
+  ui.emit("session.updated", { session: { modalities: ["audio", "text"] } });
+
+  for (const [old, next, user] of [["a1", "a2", "u2"], ["a2", "a3", "u3"]]) {
+    if (old === "a1") ui.create(old);
+    ui.pcm(old);
+    ui.pcm(old);
+    const appends = ui.sent.filter(event => event.type === "input_audio_buffer.append").length;
+    for (const rms of [0.025, 0.045, 0.095, 0.12, 0.07]) ui.frame(rms);
+    assert.ok(ui.nodes.every(node => node.stopped), "local playback stops before server VAD");
+    assert.equal(ui.sent.filter(event => event.type === "response.cancel").length, 0);
+    assert.ok(ui.sent.filter(event => event.type === "input_audio_buffer.append").length > appends);
+
+    ui.done(old);
+    ui.pcm(old);
+    assert.ok(ui.nodes.every(node => node.stopped), "late chunks must stay inaudible");
+    ui.speak(user);
+    ui.commit(user);
+    ui.asr(user, user);
+    ui.create(next);
+  }
+  ui.pcm("a3");
+  assert.equal(ui.nodes.at(-1).stopped, undefined);
+  assert.deepEqual(ui.messages("user"), ["u2", "u3"]);
+});
+
 test("echo: only played PCM is acknowledged, even when interrupted after response.done", async () => {
   const ui = await page();
   ui.emit("session.created", { session: {

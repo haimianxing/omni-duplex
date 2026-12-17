@@ -760,11 +760,11 @@ class RealtimeSession {
     gate.lastTime = currentTime;
     const onset = gate.capture(samples, inputRate);
     if (!onset) return;
-    this.interrupt();
+    this.interrupt(true);
     this.send(encodeFrame(onset, inputRate));
   }
 
-  interrupt(fromServerVAD = false) {
+  interrupt(fromSpeech = false) {
     this.captureGate = null;
     const response = this.active;
     const wasPlaying = this.playback.sources.size || this.playback.utterance;
@@ -773,9 +773,9 @@ class RealtimeSession {
     // response.done 可能早于本地播放完成。已结束的响应只需停止本地节点。
     if (response) {
       this.finishResponse(true);
-      // 上游 VAD 已负责取消时不重复发指令。手动取消也只发一种事件，
-      // 先 clear 再 cancel 会让第二条命令找不到已失效的响应。
-      if (!fromServerVAD || !this.serverInterrupts) {
+      // 确认语音时立即停播和封存旧回复。上游 VAD 根据随后送达的音频
+      // 取消仍在运行的生成，避免浏览器用已自然结束的 ID 发出取消。
+      if (!fromSpeech || !this.serverInterrupts) {
         this.send({ type: "response.cancel", response_id: response.id });
       }
     }
@@ -881,7 +881,9 @@ class RealtimeSession {
       case "session.updated": {
         this.playback.configure(event.session);
         const vad = event.session?.audio?.input?.turn_detection ?? event.session?.turn_detection;
-        this.serverInterrupts = vad?.interrupt_response === true;
+        if (typeof vad?.interrupt_response === "boolean") {
+          this.serverInterrupts = vad.interrupt_response;
+        }
         break;
       }
       case "input_audio_buffer.speech_started":
