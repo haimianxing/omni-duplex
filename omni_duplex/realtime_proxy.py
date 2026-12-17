@@ -75,7 +75,7 @@ async def healthz() -> dict[str, bool]:
 @app.get("/demo/{name}")
 async def demo_media(name: str) -> Response:
     # 录屏复用仓库中的发布素材。FileResponse 支持浏览器分段读取和拖动进度条。
-    allowed = {"walkthrough.mp4", "walkthrough.zh.vtt", "rides.png", "preview.png"}
+    allowed = {"walkthrough.mp4", "walkthrough.zh.vtt", "checkout-incident.png", "preview.png"}
     if name not in allowed or not (DEMO_DIR / name).is_file():
         return Response(status_code=404)
     media_type = "text/vtt" if name.endswith(".vtt") else None

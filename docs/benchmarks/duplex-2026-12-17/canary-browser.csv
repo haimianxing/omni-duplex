@@ -1,0 +1,5 @@
+pair,system,case,negative_type,phase,commit_ms,first_packet_ms,first_play_ms,receive_to_play_ms,packets,caption,cut_eligible,cut_success,stop_command_ms,stop_signal_ms,old_peak_after_120ms,negative_eligible,false_stop,errors
+1,omni,checkout,silence,first,933.0,1139.5,1240.699999988079,101.19999998807907,10,correct,,,,,,True,False,1
+1,omni,checkout,silence,second,933.7000000178814,1174.9000000059605,1275.0,100.09999999403954,3,correct,True,True,131.30000001192093,137.20000000000073,0,,,1
+2,omni,topology,click,first,918.8000000119209,1121.699999988079,1224.69999999404,103.00000000596083,9,correct,,,,,,True,False,0
+2,omni,topology,click,second,936.5,2113.2000000178814,2225.5,112.2999999821186,2,correct,True,True,117.0,127.0,0,,,0

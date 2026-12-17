@@ -1,0 +1,965 @@
+{
+  "summary": {
+    "omni": {
+      "sessions": 8,
+      "seed_played": 8,
+      "image_answer_states": {
+        "wrong": 4,
+        "correct": 4
+      },
+      "errors": 0,
+      "attempted_speech_turns": 16,
+      "commit_ms": {
+        "n": 16,
+        "p50": 939.8,
+        "p95": 1010.3,
+        "min": 844.9,
+        "max": 1010.3
+      },
+      "first_packet_ms": {
+        "n": 16,
+        "p50": 2740.3,
+        "p95": 5008.9,
+        "min": 1422.7,
+        "max": 5008.9
+      },
+      "first_play_ms": {
+        "n": 16,
+        "p50": 2797.4,
+        "p95": 5098.6,
+        "min": 1460.9,
+        "max": 5098.6
+      },
+      "receive_to_play_ms": {
+        "n": 16,
+        "p50": 57.1,
+        "p95": 89.7,
+        "min": 37.8,
+        "max": 89.7
+      },
+      "packets": {
+        "1": 16
+      },
+      "interruption": [
+        6,
+        6
+      ],
+      "cut_control_ms": {
+        "n": 6,
+        "p50": 105.5,
+        "p95": 117.9,
+        "min": 94.5,
+        "max": 117.9
+      },
+      "cut_quiet_ms": {
+        "n": 6,
+        "p50": 114.3,
+        "p95": 125.2,
+        "min": 103.8,
+        "max": 125.2
+      },
+      "server_speech_started_ms": {
+        "n": 6,
+        "p50": 205.9,
+        "p95": 214.9,
+        "min": 179.3,
+        "max": 214.9
+      },
+      "false_interruptions": [
+        2,
+        8
+      ],
+      "negative_types": {
+        "silence": [
+          0,
+          2
+        ],
+        "noise": [
+          0,
+          2
+        ],
+        "click": [
+          0,
+          2
+        ],
+        "feedback": [
+          2,
+          2
+        ]
+      },
+      "caption_states": {
+        "correct": 14,
+        "correct_early_onset": 2
+      }
+    },
+    "official": {
+      "sessions": 8,
+      "seed_played": 8,
+      "image_answer_states": {
+        "wrong": 4,
+        "correct": 4
+      },
+      "errors": 0,
+      "attempted_speech_turns": 16,
+      "commit_ms": {
+        "n": 16,
+        "p50": 1024.2,
+        "p95": 1125.1,
+        "min": 896.9,
+        "max": 1125.1
+      },
+      "first_packet_ms": {
+        "n": 16,
+        "p50": 2797.7,
+        "p95": 5007.4,
+        "min": 1564.3,
+        "max": 5007.4
+      },
+      "first_play_ms": {
+        "n": 16,
+        "p50": 2813.3,
+        "p95": 5030.4,
+        "min": 1574.0,
+        "max": 5030.4
+      },
+      "receive_to_play_ms": {
+        "n": 16,
+        "p50": 15.5,
+        "p95": 25.3,
+        "min": 9.2,
+        "max": 25.3
+      },
+      "packets": {
+        "1": 16
+      },
+      "interruption": [
+        6,
+        6
+      ],
+      "cut_control_ms": {
+        "n": 6,
+        "p50": 250.9,
+        "p95": 349.0,
+        "min": 230.2,
+        "max": 349.0
+      },
+      "cut_quiet_ms": {
+        "n": 6,
+        "p50": 261.8,
+        "p95": 361.6,
+        "min": 241.8,
+        "max": 361.6
+      },
+      "server_speech_started_ms": {
+        "n": 6,
+        "p50": 250.3,
+        "p95": 346.7,
+        "min": 228.6,
+        "max": 346.7
+      },
+      "false_interruptions": [
+        2,
+        8
+      ],
+      "negative_types": {
+        "silence": [
+          0,
+          2
+        ],
+        "noise": [
+          0,
+          2
+        ],
+        "click": [
+          0,
+          2
+        ],
+        "feedback": [
+          2,
+          2
+        ]
+      },
+      "caption_states": {
+        "missing": 16
+      }
+    }
+  },
+  "cases": [
+    {
+      "pair": 1,
+      "system": "omni",
+      "case": "checkout",
+      "negative_type": "silence",
+      "first": {
+        "commit_ms": 911.2999999821186,
+        "item": "item_83a49a989ed14cf6a880ecd86a5ac6c6",
+        "response": "resp-duplex-546e6a3a22bd4fc78973f48a551d0d3b-0-d64d05fd",
+        "n_packets": 1,
+        "packet_t": 22371.29999998212,
+        "packet_ms": 4379.799999982119,
+        "play_t": 22450.1,
+        "play_ms": 4458.5999999999985,
+        "buffer_ms": 78.80000001787994,
+        "audio_ms": 18296.875
+      },
+      "second": {
+        "commit_ms": 942.5999999940395,
+        "item": "item_cb061c5957344a879c3f4561aed39407",
+        "response": "resp-duplex-546e6a3a22bd4fc78973f48a551d0d3b-0-4c41bfe2",
+        "n_packets": 1,
+        "packet_t": 28233.69999998808,
+        "packet_ms": 1744.4000000059605,
+        "play_t": 28282.7,
+        "play_ms": 1793.4000000178821,
+        "buffer_ms": 49.00000001192166,
+        "audio_ms": 3576.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 94.5,
+        "server_started_ms": 198.30000001192093,
+        "quiet_ms": 103.80000001787994,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 1,
+      "system": "official",
+      "case": "checkout",
+      "negative_type": "silence",
+      "first": {
+        "commit_ms": 917.9000000059605,
+        "item": "item_3903baabba974dec9488aa7b8717eac1",
+        "response": "resp-duplex-4a98f6e1ef8446bd854fbcab608d678e-0-dbc5431d",
+        "n_packets": 1,
+        "packet_t": 23198.399999976158,
+        "packet_ms": 4305.5,
+        "play_t": 23221.3,
+        "play_ms": 4328.400000023841,
+        "buffer_ms": 22.90000002384113,
+        "audio_ms": 18296.875
+      },
+      "second": {
+        "commit_ms": 975.9000000059605,
+        "item": "item_a7871faabe904b788a907c293511b8bf",
+        "response": "resp-duplex-4a98f6e1ef8446bd854fbcab608d678e-1-c154e445",
+        "n_packets": 1,
+        "packet_t": 29024.09999999404,
+        "packet_ms": 1778.4000000059605,
+        "play_t": 29034.1,
+        "play_ms": 1788.4000000119195,
+        "buffer_ms": 10.00000000595901,
+        "audio_ms": 3736.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 349.0,
+        "server_started_ms": 346.69999998807907,
+        "quiet_ms": 361.6000000119202,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 2,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "click",
+      "first": {
+        "commit_ms": 969.0999999940395,
+        "item": "item_72dd8b79631940ddbc6df4acf6fbcd54",
+        "response": "resp-duplex-5b242693c66a4abbab0096619c834bdb-0-c0110da8",
+        "n_packets": 1,
+        "packet_t": 11132.699999988079,
+        "packet_ms": 4569.0999999940395,
+        "play_t": 11220.1,
+        "play_ms": 4656.500000005961,
+        "buffer_ms": 87.40000001192129,
+        "audio_ms": 20216.875
+      },
+      "second": {
+        "commit_ms": 936.9000000059605,
+        "item": "item_dd556ed507c94e029ae9f225343d1df5",
+        "response": "resp-duplex-5b242693c66a4abbab0096619c834bdb-0-567f946b",
+        "n_packets": 1,
+        "packet_t": 16305.90000000596,
+        "packet_ms": 1445.5,
+        "play_t": 16347.3,
+        "play_ms": 1486.8999999940388,
+        "buffer_ms": 41.39999999403881,
+        "audio_ms": 1976.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 117.90000000596046,
+        "server_started_ms": 179.2999999821186,
+        "quiet_ms": 125.1999999940399,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 2,
+      "system": "official",
+      "case": "topology",
+      "negative_type": "click",
+      "first": {
+        "commit_ms": 1102.8999999761581,
+        "item": "item_d8c3eb01c2664f31b881bfe3e6fef8bd",
+        "response": "resp-duplex-4b95687d25c4474bba3112f69296cd97-0-2b2dadbb",
+        "n_packets": 1,
+        "packet_t": 10770.299999982119,
+        "packet_ms": 4010.399999976158,
+        "play_t": 10787.5,
+        "play_ms": 4027.5999999940395,
+        "buffer_ms": 17.200000017881393,
+        "audio_ms": 15656.875
+      },
+      "second": {
+        "commit_ms": 1010.0999999940395,
+        "item": "item_6941b819def449bda34e027006ba89ea",
+        "response": "resp-duplex-4b95687d25c4474bba3112f69296cd97-1-dc55bd79",
+        "n_packets": 1,
+        "packet_t": 16071.5,
+        "packet_ms": 1618.5,
+        "play_t": 16082.7,
+        "play_ms": 1629.7000000000007,
+        "buffer_ms": 11.200000000000728,
+        "audio_ms": 2056.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 238.90000000596046,
+        "server_started_ms": 238.5,
+        "quiet_ms": 244.29999999999927,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 3,
+      "system": "omni",
+      "case": "checkout",
+      "negative_type": "click",
+      "first": {
+        "commit_ms": 908.5999999940395,
+        "item": "item_ab9a9157c95f4dabacbf1d03460c8398",
+        "response": "resp-duplex-ae35628ee105474dab0459cfe54b253c-0-06bfe906",
+        "n_packets": 1,
+        "packet_t": 22973.40000000596,
+        "packet_ms": 5008.9000000059605,
+        "play_t": 23063.1,
+        "play_ms": 5098.5999999999985,
+        "buffer_ms": 89.69999999403808,
+        "audio_ms": 22616.875
+      },
+      "second": {
+        "commit_ms": 957.1999999880791,
+        "item": "item_684db60a2d4e48baaaa9a1d399d9e44a",
+        "response": "resp-duplex-ae35628ee105474dab0459cfe54b253c-0-8203b8be",
+        "n_packets": 1,
+        "packet_t": 28997.09999999404,
+        "packet_ms": 1904.699999988079,
+        "play_t": 29047.1,
+        "play_ms": 1954.699999994038,
+        "buffer_ms": 50.00000000595901,
+        "audio_ms": 4136.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 101.0,
+        "server_started_ms": 203.09999999403954,
+        "quiet_ms": 112.39999999403881,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 3,
+      "system": "official",
+      "case": "checkout",
+      "negative_type": "click",
+      "first": {
+        "commit_ms": 1040.800000011921,
+        "item": "item_2fff49cb76fd40e08f0b452061967686",
+        "response": "resp-duplex-f2bccb53f2824ecdb5caae7aa83ae214-0-2e0970ae",
+        "n_packets": 1,
+        "packet_t": 24083.80000001192,
+        "packet_ms": 4952.9000000059605,
+        "play_t": 24108.3,
+        "play_ms": 4977.399999994039,
+        "buffer_ms": 24.499999988078343,
+        "audio_ms": 21736.875
+      },
+      "second": {
+        "commit_ms": 1043.0,
+        "item": "item_47b5568d30cc428da1765835c6022aa4",
+        "response": "resp-duplex-f2bccb53f2824ecdb5caae7aa83ae214-1-90b74dac",
+        "n_packets": 1,
+        "packet_t": 30023.30000001192,
+        "packet_ms": 1899.9000000059605,
+        "play_t": 30033.8,
+        "play_ms": 1910.3999999940388,
+        "buffer_ms": 10.499999988078343,
+        "audio_ms": 3736.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 232.59999999403954,
+        "server_started_ms": 229.19999998807907,
+        "quiet_ms": 245.09999999403954,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 4,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "noise",
+      "first": {
+        "commit_ms": 907.4000000059605,
+        "item": "item_c7e53e71af6c429e9bc5fc2156dc606e",
+        "response": "resp-duplex-fc3276a047304bf4b4ee928f93fc36d2-0-e51c5548",
+        "n_packets": 1,
+        "packet_t": 10373.200000017881,
+        "packet_ms": 4059.7000000178814,
+        "play_t": 10457.9,
+        "play_ms": 4144.4,
+        "buffer_ms": 84.69999998211824,
+        "audio_ms": 16936.875
+      },
+      "second": {
+        "commit_ms": 844.9000000059605,
+        "item": "item_bf69534c60524c5fab5e9f85916aff06",
+        "response": "resp-duplex-fc3276a047304bf4b4ee928f93fc36d2-0-e03ba33b",
+        "n_packets": 1,
+        "packet_t": 15563.700000017881,
+        "packet_ms": 1422.7000000178814,
+        "play_t": 15601.9,
+        "play_ms": 1460.8999999999996,
+        "buffer_ms": 38.19999998211824,
+        "audio_ms": 2296.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 111.80000001192093,
+        "server_started_ms": 214.90000000596046,
+        "quiet_ms": 123.10000000000036,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 4,
+      "system": "official",
+      "case": "topology",
+      "negative_type": "noise",
+      "first": {
+        "commit_ms": 1008.9000000059605,
+        "item": "item_dbcf754ad18942d19b9b907acb1ba528",
+        "response": "resp-duplex-9829e1a5fefc4f978d639c48c0ff8e4a-0-7161d827",
+        "n_packets": 1,
+        "packet_t": 10756.40000000596,
+        "packet_ms": 4095.0,
+        "play_t": 10774.8,
+        "play_ms": 4113.399999994039,
+        "buffer_ms": 18.399999994038808,
+        "audio_ms": 16856.875
+      },
+      "second": {
+        "commit_ms": 1038.300000011921,
+        "item": "item_27521c229b0d4c73a057236bd833955d",
+        "response": "resp-duplex-9829e1a5fefc4f978d639c48c0ff8e4a-1-cd81d8cb",
+        "n_packets": 1,
+        "packet_t": 16024.40000000596,
+        "packet_ms": 1597.800000011921,
+        "play_t": 16034.7,
+        "play_ms": 1608.1000000059612,
+        "buffer_ms": 10.299999994040263,
+        "audio_ms": 2216.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 262.90000000596046,
+        "server_started_ms": 262.09999999403954,
+        "quiet_ms": 278.40000000596046,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 5,
+      "system": "omni",
+      "case": "checkout",
+      "negative_type": "noise",
+      "first": {
+        "commit_ms": 914.8000000119209,
+        "item": "item_3acf910b27144bcea459ab52730d89c3",
+        "response": "resp-duplex-54d75c63f23b4436a04463f568b87464-0-95c35c06",
+        "n_packets": 1,
+        "packet_t": 23502.600000023842,
+        "packet_ms": 4739.700000017881,
+        "play_t": 23584,
+        "play_ms": 4821.0999999940395,
+        "buffer_ms": 81.39999997615814,
+        "audio_ms": 21016.875
+      },
+      "second": {
+        "commit_ms": 952.6999999880791,
+        "item": "item_aa766150933e4eaca27f22d49d9676e2",
+        "response": "resp-duplex-54d75c63f23b4436a04463f568b87464-0-c560c5ab",
+        "n_packets": 1,
+        "packet_t": 29254.5,
+        "packet_ms": 1651.2999999821186,
+        "play_t": 29296.1,
+        "play_ms": 1692.8999999821172,
+        "buffer_ms": 41.599999999998545,
+        "audio_ms": 2856.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 101.90000000596046,
+        "server_started_ms": 208.69999998807907,
+        "quiet_ms": 106.89999998211715,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 5,
+      "system": "official",
+      "case": "checkout",
+      "negative_type": "noise",
+      "first": {
+        "commit_ms": 1060.6000000238419,
+        "item": "item_fb9582362ddc49db9d50d9173b7787b2",
+        "response": "resp-duplex-801de96ada644f839c4a06d333ed8cbf-0-ebd4e490",
+        "n_packets": 1,
+        "packet_t": 23049.600000023842,
+        "packet_ms": 4520.100000023842,
+        "play_t": 23072.7,
+        "play_ms": 4543.200000000001,
+        "buffer_ms": 23.09999997615887,
+        "audio_ms": 18696.875
+      },
+      "second": {
+        "commit_ms": 896.9000000059605,
+        "item": "item_b929e37f358b490989db26bc52e44155",
+        "response": "resp-duplex-801de96ada644f839c4a06d333ed8cbf-1-dc1bb3f7",
+        "n_packets": 1,
+        "packet_t": 28747.100000023842,
+        "packet_ms": 1652.300000011921,
+        "play_t": 28759.8,
+        "play_ms": 1664.9999999880783,
+        "buffer_ms": 12.699999976157414,
+        "audio_ms": 3336.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 277.59999999403954,
+        "server_started_ms": 274.40000000596046,
+        "quiet_ms": 290.0999999880805,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 6,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "feedback",
+      "first": {
+        "commit_ms": 1010.2999999821186,
+        "item": "item_8037b6bdb5164e2eb457a7d76dc0b778",
+        "response": "resp-duplex-79d0f5bdde0649e7a53f723137f28cad-0-3b093f5e",
+        "n_packets": 1,
+        "packet_t": 9823.5,
+        "packet_ms": 3576.0,
+        "play_t": 9887.7,
+        "play_ms": 3640.2000000000007,
+        "buffer_ms": 64.20000000000073,
+        "audio_ms": 13736.875
+      },
+      "second": {
+        "commit_ms": 945.1999999880791,
+        "item": "item_2bfeb26650bd4539842aed72e0e00ca9",
+        "response": "resp-duplex-79d0f5bdde0649e7a53f723137f28cad-0-4bb42810",
+        "n_packets": 1,
+        "packet_t": 14755,
+        "packet_ms": 1513.0999999940395,
+        "play_t": 14792.8,
+        "play_ms": 1550.8999999940388,
+        "buffer_ms": 37.79999999999927,
+        "audio_ms": 2376.875
+      },
+      "cut": null,
+      "negative": {
+        "triggered": true,
+        "speech_started": true
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct_early_onset"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 6,
+      "system": "official",
+      "case": "topology",
+      "negative_type": "feedback",
+      "first": {
+        "commit_ms": 907.5,
+        "item": "item_cc340f0f6de64a7f83703d1ad5b1719f",
+        "response": "resp-duplex-ba907b440fe14aa6bdb56cdbdf70c673-0-a03bc59c",
+        "n_packets": 1,
+        "packet_t": 10322.300000011921,
+        "packet_ms": 3655.2000000178814,
+        "play_t": 10338.8,
+        "play_ms": 3671.7000000059597,
+        "buffer_ms": 16.499999988078343,
+        "audio_ms": 14696.875
+      },
+      "second": {
+        "commit_ms": 1081.5999999940395,
+        "item": "item_79575b379b79447db0689198673c7e0b",
+        "response": "resp-duplex-ba907b440fe14aa6bdb56cdbdf70c673-1-dec698ba",
+        "n_packets": 1,
+        "packet_t": 15333.59999999404,
+        "packet_ms": 1639.699999988079,
+        "play_t": 15342.8,
+        "play_ms": 1648.8999999940388,
+        "buffer_ms": 9.200000005959737,
+        "audio_ms": 2376.875
+      },
+      "cut": null,
+      "negative": {
+        "triggered": true,
+        "speech_started": true
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 7,
+      "system": "omni",
+      "case": "checkout",
+      "negative_type": "feedback",
+      "first": {
+        "commit_ms": 973.4000000059605,
+        "item": "item_0d7da426641846ea91c0f1dbe65d66ec",
+        "response": "resp-duplex-2288651249eb4e06ba4220ce200abcd8-0-510fd9a0",
+        "n_packets": 1,
+        "packet_t": 21932.5,
+        "packet_ms": 4371.700000017881,
+        "play_t": 22010.3,
+        "play_ms": 4449.500000017881,
+        "buffer_ms": 77.79999999999927,
+        "audio_ms": 17816.875
+      },
+      "second": {
+        "commit_ms": 956.9000000059605,
+        "item": "item_ed74f3d159134e189f11d9673cefdd11",
+        "response": "resp-duplex-2288651249eb4e06ba4220ce200abcd8-0-7788c187",
+        "n_packets": 1,
+        "packet_t": 27438.79999998212,
+        "packet_ms": 1716.699999988079,
+        "play_t": 27482.4,
+        "play_ms": 1760.300000005962,
+        "buffer_ms": 43.60000001788285,
+        "audio_ms": 3336.875
+      },
+      "cut": null,
+      "negative": {
+        "triggered": true,
+        "speech_started": true
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct_early_onset"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 7,
+      "system": "official",
+      "case": "checkout",
+      "negative_type": "feedback",
+      "first": {
+        "commit_ms": 1075.5,
+        "item": "item_4d047de15ea74066ae1057511c4148a4",
+        "response": "resp-duplex-1535bf7aa54748759732d007a1933cd7-0-75623712",
+        "n_packets": 1,
+        "packet_t": 21477.90000000596,
+        "packet_ms": 4548.799999982119,
+        "play_t": 21503.2,
+        "play_ms": 4574.099999976159,
+        "buffer_ms": 25.299999994040263,
+        "audio_ms": 18296.875
+      },
+      "second": {
+        "commit_ms": 973.4000000059605,
+        "item": "item_f901d6b30def4f29852efd430ff04b12",
+        "response": "resp-duplex-1535bf7aa54748759732d007a1933cd7-1-977d2479",
+        "n_packets": 1,
+        "packet_t": 27163.70000001788,
+        "packet_ms": 1940.2000000178814,
+        "play_t": 27178.3,
+        "play_ms": 1954.7999999999993,
+        "buffer_ms": 14.599999982117879,
+        "audio_ms": 4776.875
+      },
+      "cut": null,
+      "negative": {
+        "triggered": true,
+        "speech_started": true
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "wrong",
+      "seed_text": "R42 在 10:08 开始放量。10:16 时，R42 的 5xx 错误率是 5%，R41 的 5xx 错误率是 0.3%。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 8,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "silence",
+      "first": {
+        "commit_ms": 916.3000000119209,
+        "item": "item_244864fadeb64f66aca574b497521df7",
+        "response": "resp-duplex-34e137c9bbe64e95bba56270c07c187a-0-c2456142",
+        "n_packets": 1,
+        "packet_t": 11224.59999999404,
+        "packet_ms": 4574.0999999940395,
+        "play_t": 11312.8,
+        "play_ms": 4662.299999999999,
+        "buffer_ms": 88.20000000595974,
+        "audio_ms": 19176.875
+      },
+      "second": {
+        "commit_ms": 866.0999999940395,
+        "item": "item_3fc211ba90ce4b5eb256a4e24f23b67c",
+        "response": "resp-duplex-34e137c9bbe64e95bba56270c07c187a-0-262a145e",
+        "n_packets": 1,
+        "packet_t": 16503.5,
+        "packet_ms": 1509.5,
+        "play_t": 16544.4,
+        "play_ms": 1550.4000000000015,
+        "buffer_ms": 40.900000000001455,
+        "audio_ms": 2696.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 109,
+        "server_started_ms": 213.7000000178814,
+        "quiet_ms": 116.20000000000073,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 8,
+      "system": "official",
+      "case": "topology",
+      "negative_type": "silence",
+      "first": {
+        "commit_ms": 1125.1000000238419,
+        "item": "item_a497fed6ddfe4ec4bad9956f0725514e",
+        "response": "resp-duplex-7c2745635b764f438deb41bf7e04cc3a-0-6603b52f",
+        "n_packets": 1,
+        "packet_t": 11458.299999982119,
+        "packet_ms": 5007.4000000059605,
+        "play_t": 11481.3,
+        "play_ms": 5030.400000023841,
+        "buffer_ms": 23.000000017880666,
+        "audio_ms": 21416.875
+      },
+      "second": {
+        "commit_ms": 1000.0999999940395,
+        "item": "item_26f4834e3acf4c0c8e765864ff9fe0a0",
+        "response": "resp-duplex-7c2745635b764f438deb41bf7e04cc3a-1-249f2718",
+        "n_packets": 1,
+        "packet_t": 16732.59999999404,
+        "packet_ms": 1564.300000011921,
+        "play_t": 16742.3,
+        "play_ms": 1574.0000000178807,
+        "buffer_ms": 9.700000005959737,
+        "audio_ms": 2296.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 230.2000000178814,
+        "server_started_ms": 228.59999999403954,
+        "quiet_ms": 241.80000001788176,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "missing",
+        "second": "missing"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    }
+  ]
+}

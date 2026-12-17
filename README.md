@@ -3,9 +3,11 @@
 [![OmniDuplex。自己的 Omni 模型接上浏览器，看图就能聊，开口就能打断。](docs/media/github-cover.jpg)](docs/DEMO.md)
 
 <p align="center">
-  <a href="docs/media/walkthrough.mp4"><strong>▶ 28 秒有声实录</strong></a>
+  <a href="docs/media/walkthrough.mp4"><strong>▶ 有声故障演练</strong></a>
   &nbsp;·&nbsp;
   <a href="#快速开始"><strong>快速开始</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#同一后端复测">前后实测</a>
   &nbsp;·&nbsp;
   <a href="docs/DEMO.md">界面图库</a>
   &nbsp;·&nbsp;
@@ -14,15 +16,26 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
-**OmniDuplex 是一套接入 Omni 模型的浏览器实时对话框架。** 配上兼容的 Realtime WebSocket 服务，就能在同一段会话里发图片、打字、开口追问，也能边听边说，直接打断旧播报。浏览器端的麦克风采集、播放队列、字幕和打断逻辑都已实现。
+**OmniDuplex 是面向自部署 Omni 的浏览器交互与验收工作台。** 接上兼容的 Realtime 服务，就能在同一段会话里用图片、文字和语音追问。页面把停播、字幕归属和首包耗时分开记录，方便在交付前用同一组素材复现和排查问题。
 
-## 一张图，三轮对话
+## 同一后端复测
 
-先上传骑行图，用文字问周末总里程。接着开麦，请助手读出每天的数据。播报时直接插话问「哪天骑得最远？」助手停下旧播报，接着回答「周六，48 公里」。
+| 中文真实链路指标 | 改动前 | 改动后 |
+| --- | ---: | ---: |
+| 非打断刺激误停 | 2 / 8 | **0 / 8** |
+| 明确插话到旧声音停止，P50 / P95 | 114 / 125 ms（6 次） | **126 / 136 ms（8 次）** |
+| 说完到首个音频包，P50 / P95 | 2.74 / 5.01 s | 2.93 / 5.00 s |
+| 用户字幕错挂 | 0 / 16 | 0 / 16 |
 
-[![操作精华。图表问答、语音追问、播报途中插话](docs/media/github-highlight.gif)](docs/media/walkthrough.mp4)
+此组基于同一 Omni 后端、同一组图文和合成语音。短附和在浏览器内确认，停播中位数增加约 12 ms，两次「嗯」都保住了原播报。两次轻声插话均成功，分别用时 306 和 313 ms。隔离实例已验证 11–12 个服务端 PCM 分段，现役默认仍沿用原部署。[前后复测与分段实验](docs/benchmarks/duplex-2026-12-17/FOLLOWUP.md) · [官方 Web UI 对照](docs/benchmarks/duplex-2026-12-17/RESULTS.md)
 
-动图剪自真实浏览器联调。原速录像保留完整声音，提问使用合成语音，回答由 Qwen3-Omni 生成。[有声原片](docs/media/walkthrough.mp4) · [同款示例图](docs/media/rides.png) · [实测记录](docs/VERIFICATION.md)
+## 生产演练 · 结账 5xx 飙升，值班怎么止血？
+
+同一个区域，**R42 金丝雀的结账 5xx 升至 14.8%，R41 稳定组维持 0.3%**。上传发布监控图，请模型结合放量时刻定位可疑批次，再开麦追问为什么流量和支付下游不像主因。播报途中插话加上约束「现在不能回滚」，让助手沿用原图，给出隔离对象、流量去向和恢复指标。
+
+[![操作精华。监控图研判、语音追问、播报途中改变处置约束](docs/media/github-highlight.gif)](docs/media/walkthrough.mp4)
+
+动图剪自一次真实浏览器联调。插话后，助手建议隔离 R42、将流量切回 R41，并观察结账 5xx 和支付 P95。使用模拟生产监控和合成提问语音，文字回答与播报来自实际部署的 Qwen3-Omni。[有声原片](docs/media/walkthrough.mp4) · [同款示例图](docs/media/checkout-incident.png) · [实测记录](docs/VERIFICATION.md)
 
 ## 快速开始
 
@@ -46,7 +59,7 @@ uv run --locked python -m uvicorn omni_duplex.realtime_proxy:app --host 127.0.0.
 uv run --locked --env-file .env.local python -m uvicorn omni_duplex.realtime_proxy:app --host 127.0.0.1 --port 8765
 ```
 
-打开 [对话工作区](http://127.0.0.1:8765/)，加图后点击「配图说话」。体验打断时可以先戴耳机，请助手讲个故事，然后在它还在说时问「三加五等于几？」。阿里云 EAS 接入和可选中文转写配置见[本机代理指南](omni_duplex/RUN_REALTIME_PROXY.md)和[模型部署基线](docs/DEPLOYMENT.md)。
+打开 [对话工作区](http://127.0.0.1:8765/)，加图后点击「配图说话」。可以加上演练里的监控图，在助手播报诊断时开口加一句「现在不能回滚，先隔离哪一组？」。阿里云 EAS 接入和可选中文转写配置见[本机代理指南](omni_duplex/RUN_REALTIME_PROXY.md)和[模型部署基线](docs/DEPLOYMENT.md)。
 
 ## 接入现有应用
 

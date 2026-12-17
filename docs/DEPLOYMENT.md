@@ -42,3 +42,16 @@ vllm serve /mnt/data --omni --no-async-chunk \
 4. 验收音频分块时，单独记录每轮 `response.output_audio.delta` 的数量和首包时间。当前配置关闭了异步分块，本次观察到每轮只有一个完整音频包。可在独立验证环境比较开启异步分块后的结果，避免直接改变现有服务的运行参数。
 
 协议细节可查阅 [vLLM-Omni Realtime Duplex API](https://github.com/vllm-project/vllm-omni/blob/main/docs/serving/realtime_duplex_api.md)。不同版本的能力声明和字段可能有差异，以所部署服务的协商结果和实际事件为准。
+
+## 隔离验证真正的音频分段
+
+本次试验使用与现役服务相同的 `v0.32.0-vad` 镜像与双 H20 规格，在隔离实例的覆盖 YAML 中加入 `async_chunk: true`，并移除启动参数 `--no-async-chunk`。保留 `session_mode: duplex` 和已联调的模型名。实例就绪后，观察浏览器或 Realtime WebSocket 实际收到的 `response.output_audio.delta` 或 `response.audio.delta`，并核对第一段 PCM 是否早于 `response.done`。客户端对整段音频的内部切块不计入此指标。
+
+先将模型地址与鉴权写入本机 `.env.local`，然后在项目根目录运行。
+
+```bash
+PYTHONPATH=. uv run --locked --env-file .env.local python \
+  docs/benchmarks/duplex-2026-12-17/probe_chunks.py --output chunks.json
+```
+
+验证中 4 个直接 WebSocket 回答各有 11–12 条 PCM 增量，浏览器 4 个语音回答各有 2–10 条增量。浏览器探路还遇到一次 `response_not_active`，与生成结束和取消同一时刻到达有关。现役部署保留原设置。完整记录见[分段复测](benchmarks/duplex-2026-12-17/FOLLOWUP.md#隔离实例的真实分段验证)。

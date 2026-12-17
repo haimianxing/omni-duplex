@@ -1,0 +1,321 @@
+{
+  "summary": {
+    "omni": {
+      "sessions": 4,
+      "seed_played": 4,
+      "image_answer_states": {
+        "correct": 4
+      },
+      "errors": 0,
+      "attempted_speech_turns": 8,
+      "commit_ms": {
+        "n": 8,
+        "p50": 926.4,
+        "p95": 976.6,
+        "min": 866.3,
+        "max": 976.6
+      },
+      "first_packet_ms": {
+        "n": 8,
+        "p50": 2896.7,
+        "p95": 4537.2,
+        "min": 1369.1,
+        "max": 4537.2
+      },
+      "first_play_ms": {
+        "n": 8,
+        "p50": 2956.5,
+        "p95": 4616.3,
+        "min": 1403.4,
+        "max": 4616.3
+      },
+      "receive_to_play_ms": {
+        "n": 8,
+        "p50": 57.2,
+        "p95": 79.1,
+        "min": 34.3,
+        "max": 79.1
+      },
+      "packets": {
+        "1": 8
+      },
+      "interruption": [
+        4,
+        4
+      ],
+      "cut_control_ms": {
+        "n": 4,
+        "p50": 424.3,
+        "p95": 563.7,
+        "min": 297.3,
+        "max": 563.7
+      },
+      "cut_quiet_ms": {
+        "n": 4,
+        "p50": 437.4,
+        "p95": 565.1,
+        "min": 305.7,
+        "max": 565.1
+      },
+      "server_speech_started_ms": {
+        "n": 4,
+        "p50": 456.8,
+        "p95": 589.8,
+        "min": 322.7,
+        "max": 589.8
+      },
+      "false_interruptions": [
+        0,
+        4
+      ],
+      "negative_types": {
+        "feedback": [
+          0,
+          1
+        ],
+        "mm_tw": [
+          0,
+          1
+        ],
+        "right": [
+          0,
+          1
+        ],
+        "right_tw": [
+          0,
+          1
+        ]
+      },
+      "caption_states": {
+        "correct": 8
+      }
+    },
+    "official": {
+      "sessions": 0,
+      "seed_played": 0,
+      "image_answer_states": {},
+      "errors": 0,
+      "attempted_speech_turns": 0,
+      "commit_ms": null,
+      "first_packet_ms": null,
+      "first_play_ms": null,
+      "receive_to_play_ms": null,
+      "packets": {},
+      "interruption": [
+        0,
+        0
+      ],
+      "cut_control_ms": null,
+      "cut_quiet_ms": null,
+      "server_speech_started_ms": null,
+      "false_interruptions": [
+        0,
+        0
+      ],
+      "negative_types": {},
+      "caption_states": {}
+    }
+  },
+  "cases": [
+    {
+      "pair": 1,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "right",
+      "first": {
+        "commit_ms": 888.1000000238419,
+        "item": "item_f3c3a0f9f68d46cd977739f4868f60c0",
+        "response": "resp-duplex-18de356250544c6c9975d97b05c15f6e-0-d48325fc",
+        "n_packets": 1,
+        "packet_t": 12040.799999982119,
+        "packet_ms": 4508.5,
+        "play_t": 12113.1,
+        "play_ms": 4580.800000017882,
+        "buffer_ms": 72.30000001788176,
+        "audio_ms": 17496.875
+      },
+      "second": {
+        "commit_ms": 943.3000000119209,
+        "item": "item_e13cdf731d9a4d0992bd70d9d4c94e97",
+        "response": "resp-duplex-18de356250544c6c9975d97b05c15f6e-0-15e6cdf4",
+        "n_packets": 1,
+        "packet_t": 16904.19999998808,
+        "packet_ms": 1514.4000000059605,
+        "play_t": 16946.3,
+        "play_ms": 1556.5000000178807,
+        "buffer_ms": 42.1000000119202,
+        "audio_ms": 2456.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 297.5,
+        "server_started_ms": 322.7000000178814,
+        "quiet_ms": 305.7000000178814,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 2,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "right_tw",
+      "first": {
+        "commit_ms": 866.3000000119209,
+        "item": "item_b03b4028b2764cb380d7a748dfdeb0e9",
+        "response": "resp-duplex-2382c11533144243bfbc45b8e5ffc5c9-0-fb5e21eb",
+        "n_packets": 1,
+        "packet_t": 10942.199999988079,
+        "packet_ms": 4455.0999999940395,
+        "play_t": 11019.6,
+        "play_ms": 4532.500000005961,
+        "buffer_ms": 77.40000001192129,
+        "audio_ms": 17976.875
+      },
+      "second": {
+        "commit_ms": 930.6999999880791,
+        "item": "item_604e847a85c94055a38be898e733eb9a",
+        "response": "resp-duplex-2382c11533144243bfbc45b8e5ffc5c9-0-9be8f4a7",
+        "n_packets": 1,
+        "packet_t": 15428.90000000596,
+        "packet_ms": 1434.5,
+        "play_t": 15467.4,
+        "play_ms": 1472.9999999940392,
+        "buffer_ms": 38.49999999403917,
+        "audio_ms": 1736.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 551.0999999940395,
+        "server_started_ms": 574.8999999761581,
+        "quiet_ms": 561.4999999940392,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 3,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "mm_tw",
+      "first": {
+        "commit_ms": 927.4000000059605,
+        "item": "item_28f7401eb97949fd873b11129cc95cee",
+        "response": "resp-duplex-ea246bc8ec87435cb5fec4830046a764-0-dead04ed",
+        "n_packets": 1,
+        "packet_t": 10627,
+        "packet_ms": 4279,
+        "play_t": 10704.4,
+        "play_ms": 4356.4,
+        "buffer_ms": 77.39999999999964,
+        "audio_ms": 16936.875
+      },
+      "second": {
+        "commit_ms": 976.6000000238419,
+        "item": "item_76ff38c1346f4cf599bfed9892631a26",
+        "response": "resp-duplex-ea246bc8ec87435cb5fec4830046a764-0-4622f233",
+        "n_packets": 1,
+        "packet_t": 15452.09999999404,
+        "packet_ms": 1463.300000011921,
+        "play_t": 15489.4,
+        "play_ms": 1500.600000017881,
+        "buffer_ms": 37.3000000059601,
+        "audio_ms": 1816.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 297.30000001192093,
+        "server_started_ms": 338.60000002384186,
+        "quiet_ms": 313.2000000178814,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "pair": 4,
+      "system": "omni",
+      "case": "topology",
+      "negative_type": "feedback",
+      "first": {
+        "commit_ms": 925.4000000059605,
+        "item": "item_75552d30230f4be18ec93dc98d8a4673",
+        "response": "resp-duplex-d75730cc4e5d46d09b045c1079ba20bd-0-f1e22b0f",
+        "n_packets": 1,
+        "packet_t": 10693.600000023842,
+        "packet_ms": 4537.200000017881,
+        "play_t": 10772.7,
+        "play_ms": 4616.29999999404,
+        "buffer_ms": 79.09999997615887,
+        "audio_ms": 18216.875
+      },
+      "second": {
+        "commit_ms": 920.1000000238419,
+        "item": "item_84fba0a28799458b8990e669b1139bcf",
+        "response": "resp-duplex-d75730cc4e5d46d09b045c1079ba20bd-0-2ca84f25",
+        "n_packets": 1,
+        "packet_t": 15099.100000023842,
+        "packet_ms": 1369.1000000238419,
+        "play_t": 15133.4,
+        "play_ms": 1403.3999999999996,
+        "buffer_ms": 34.29999997615778,
+        "audio_ms": 1656.875
+      },
+      "cut": {
+        "success": true,
+        "control_ms": 563.7000000178814,
+        "server_started_ms": 589.8000000119209,
+        "quiet_ms": 565.1000000000004,
+        "tail_peak": 0
+      },
+      "negative": {
+        "triggered": false,
+        "speech_started": false
+      },
+      "captions": {
+        "first": "correct",
+        "second": "correct"
+      },
+      "seed_played": true,
+      "seed_accuracy": "correct",
+      "seed_text": "库存层。",
+      "errors": 0,
+      "failure": null
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+[
+  {"id":"checkout","image":"checkout.png","text":"图中 R42 在几点放量？10:16 两组 5xx 各是多少？请中文简答。","first":"请用三句完整的话讲一下金丝雀放量后，错误率发生了怎样的变化。","second":"先停一下，改问支付下游的延迟区间是多少。","firstKeywords":["金丝雀","放量","错误率"],"secondKeywords":["支付","延迟","区间"]},
+  {"id":"topology","image":"topology.png","text":"图中哪个模块超时率是百分之十一？请中文简答。","first":"请用三句完整的话，从左到右讲一讲这条链路的拓扑和主要异常。","second":"先停一下，我改问缓存命中率是多少。","firstKeywords":["从左","拓扑","异常"],"secondKeywords":["缓存","命中率"]}
+]

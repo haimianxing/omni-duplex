@@ -328,7 +328,7 @@
       video.poster="/demo/preview.png";
       $("demo-captions").src="/demo/walkthrough.zh.vtt";
       video.src="/demo/walkthrough.mp4";
-      $("demo-image").src="/demo/rides.png";
+      $("demo-image").src="/demo/checkout-incident.png";
     }
     // 打开演示不会申请模型连接，正在通话时默认静音以免外放被麦克风收回。
     video.muted=!!currentSession?.stream;
@@ -341,11 +341,11 @@
     button.disabled=true;
     try {
       if (files.busy || files.images.length>=3) throw new Error("请先等图片处理完毕，并留出一个附件位置。");
-      const r=await fetch("/demo/rides.png",{redirect:"error"});
+      const r=await fetch("/demo/checkout-incident.png",{redirect:"error"});
       if (!r.ok) throw new Error();
       const blob=await r.blob();
       if (!dialog.open || current!==owner || $("demo").hidden) return;
-      await files.add([new File([blob],"本周骑行里程.png",{type:"image/png"})]);
+      await files.add([new File([blob],"结账链路发布监控.png",{type:"image/png"})]);
       if (dialog.open && current===owner) {
         dialog.close();
         input.focus();

@@ -1,0 +1,144 @@
+[
+  {
+    "system": "omni",
+    "case": "in-order",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "omni",
+    "case": "late-reversed",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "omni",
+    "case": "duplicate-after-next-turn",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "omni",
+    "case": "same-words-different-items",
+    "expected": [
+      "请继续说明。",
+      "请继续说明。"
+    ],
+    "seen": [
+      "请继续说明。",
+      "请继续说明。"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "omni",
+    "case": "late-old-partial-during-next-item",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "official",
+    "case": "in-order",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "official",
+    "case": "late-reversed",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "支付延迟区间是多少？",
+      "请对比金丝雀的错误率。"
+    ],
+    "pass": false,
+    "errors": []
+  },
+  {
+    "system": "official",
+    "case": "duplicate-after-next-turn",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？",
+      "请对比金丝雀的错误率。"
+    ],
+    "pass": false,
+    "errors": []
+  },
+  {
+    "system": "official",
+    "case": "same-words-different-items",
+    "expected": [
+      "请继续说明。",
+      "请继续说明。"
+    ],
+    "seen": [
+      "请继续说明。",
+      "请继续说明。"
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "system": "official",
+    "case": "late-old-partial-during-next-item",
+    "expected": [
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "seen": [
+      "请对比金丝雀的错误率。",
+      "请对比金丝雀的错误率。",
+      "支付延迟区间是多少？"
+    ],
+    "pass": false,
+    "errors": []
+  }
+]

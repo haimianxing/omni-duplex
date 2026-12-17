@@ -68,6 +68,93 @@ function encodeFrame(samples, inputRate) {
   };
 }
 
+class PlaybackSpeechGate {
+  constructor(owner) {
+    this.owner = owner;
+    this.floor = 0.004;
+    this.reset();
+  }
+
+  reset() {
+    this.frames = [];
+    this.speechMs = 0;
+    this.voicedMs = 0;
+    this.unvoicedMs = 0;
+    this.quietMs = 0;
+    this.loudestVoice = 0;
+    this.energy = 0;
+    this.energySquared = 0;
+    this.energyWindows = 0;
+  }
+
+  capture(samples, inputRate) {
+    // 用约 10 ms 的窗口区分持续擦音、元音和瞬时敲击。局部特征只负责是否开闸，
+    // 不是关键词识别。未确认的短音全程留在本机，避免触发上游 VAD。
+    const windows = Math.max(1, Math.round(samples.length / (inputRate * 0.01)));
+    const step = Math.max(1, Math.round(inputRate / 24000));
+    for (let n = 0; n < windows; n++) {
+      const start = Math.round(n * samples.length / windows);
+      const end = Math.round((n + 1) * samples.length / windows);
+      const ms = (end - start) * 1000 / inputRate;
+      let power = 0;
+      let change = 0;
+      let audible = 0;
+      for (let i = start; i < end; i++) {
+        const x = samples[i];
+        power += x * x;
+        if (Math.abs(x) > Math.max(0.004, this.floor)) audible++;
+        if (i >= start + step) change += (x - samples[i - step]) ** 2;
+      }
+      const rms = Math.sqrt(power / (end - start));
+      const roughness = Math.sqrt(change / Math.max(power, 1e-9));
+      const speech = rms >= Math.max(0.007, this.floor * 2.1) && audible >= (end - start) * 0.16;
+      if (!speech) {
+        this.quietMs += ms;
+        if (this.quietMs > 62) this.reset();
+        else if (this.frames.length) this.frames.push(samples.slice(start, end));
+        if (!this.speechMs) this.floor = Math.min(0.018, this.floor * 0.95 + rms * 0.05);
+        continue;
+      }
+
+      this.frames.push(samples.slice(start, end));
+      this.speechMs += ms;
+      this.quietMs = 0;
+      this.energy += rms;
+      this.energySquared += rms * rms;
+      this.energyWindows++;
+      if (roughness < 0.62) {
+        this.voicedMs += ms;
+        this.loudestVoice = Math.max(this.loudestVoice, rms);
+      } else if (roughness > 1.0 && this.voicedMs < 22) {
+        this.unvoicedMs += ms;
+      }
+
+      // 明显的辅音到元音过渡可以提前放行。单个有声音节及轻声候选走持续确认，
+      // 不只看绝对音量。保留候选音频以免用户真正插话时丢失开头。
+      const clearOnset = this.unvoicedMs >= 36 && this.voicedMs >= 26
+        && this.speechMs >= 82 && this.loudestVoice >= 0.015;
+      // 稳态风扇声或低频嗡声也可能有低粗糙度。慢路径还需要自然的能量变化，
+      // 用分散程度而非更高的响度门槛，使轻声但持续的发言也能通过。
+      const modulated = this.energyWindows * this.energySquared > 1.036 * this.energy ** 2;
+      const continuedSpeech = this.speechMs >= 207 && this.voicedMs >= 101 && modulated;
+      if (clearOnset || continuedSpeech) {
+        const length = this.frames.reduce((sum, frame) => sum + frame.length, 0);
+        const ready = new Float32Array(length + samples.length - end);
+        let cursor = 0;
+        for (const frame of this.frames) {
+          ready.set(frame, cursor);
+          cursor += frame.length;
+        }
+        ready.set(samples.subarray(end), cursor);
+        return ready;
+      }
+      // 稳态背景不能无限占候选队列，也不能跨多个短音累计成一次发言。
+      if (this.frames.length > 34) this.reset();
+    }
+    return null;
+  }
+}
+
 class Playback {
   sources = new Map();
   nextStart = 0;
@@ -585,7 +672,7 @@ class RealtimeSession {
       }
       this.stream = stream;
       this.input = context.createMediaStreamSource(stream);
-      this.processor = context.createScriptProcessor(2048, 1, 1);
+      this.processor = context.createScriptProcessor(1024, 1, 1);
       this.processor.onaudioprocess = event => this.capture(event.inputBuffer.getChannelData(0));
       this.sink = context.createGain();
       this.sink.gain.value = 0;
@@ -654,11 +741,7 @@ class RealtimeSession {
   capture(samples) {
     if (currentSession !== this || this.muted) return;
     let power = 0;
-    let audible = 0;
-    for (const sample of samples) {
-      power += sample * sample;
-      if (Math.abs(sample) >= 0.012) audible++;
-    }
+    for (const sample of samples) power += sample * sample;
     const rms = Math.sqrt(power / samples.length);
     element("#meter").style.width = Math.min(100, rms * 500) + "%";
     const { sampleRate: inputRate, currentTime } = this.playback.context;
@@ -668,42 +751,17 @@ class RealtimeSession {
       return;
     }
 
-    const strong = rms >= 0.035;
-    // 单次敲击可能跨越两块，峰值很高但有效采样点很少。
-    if (rms < 0.004 || (strong && audible < samples.length * 0.05)) {
-      this.captureGate = null;
-      return;
-    }
     let gate = this.captureGate;
-    // 最后一块播放完后的回声保护期仍属于同一次播放。
+    // 播放结束后的回声保护期仍属于同一次播放。
     const owner = this.playback.utterance || this.playback.sources.values().next().value?.response || gate?.owner;
     if (!gate || gate.owner !== owner || currentTime - gate.lastTime > 0.2) {
-      gate = this.captureGate = { owner, onset: [], floor: 0.004 };
+      gate = this.captureGate = new PlaybackSpeechGate(owner);
     }
     gate.lastTime = currentTime;
-    if (!strong) {
-      // 只有连续两块强音才能打断。保留不超过 200 ms 的轻声句首，
-      // 用滚出窗口的旧帧估算底噪，避免把持续回声一起送给 VAD。
-      if (gate.firstStrong) {
-        gate.firstStrong = null;
-        gate.onset.length = 0;
-      }
-      gate.onset.push({ rms, samples: samples.slice() });
-      const limit = Math.floor(0.2 * inputRate / samples.length);
-      if (gate.onset.length > limit) {
-        gate.floor = 0.8 * gate.floor + 0.2 * gate.onset.shift().rms;
-      }
-      return;
-    }
-    if (!gate.firstStrong) {
-      gate.firstStrong = encodeFrame(samples, inputRate);
-      return;
-    }
+    const onset = gate.capture(samples, inputRate);
+    if (!onset) return;
     this.interrupt();
-    while (gate.onset.length && gate.onset[0].rms < gate.floor * 1.5) gate.onset.shift();
-    for (const frame of gate.onset) this.send(encodeFrame(frame.samples, inputRate));
-    this.send(gate.firstStrong);
-    this.send(encodeFrame(samples, inputRate));
+    this.send(encodeFrame(onset, inputRate));
   }
 
   interrupt(fromServerVAD = false) {

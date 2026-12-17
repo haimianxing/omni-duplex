@@ -242,8 +242,7 @@ test("text: text generation stays interruptible and forwards the interrupting au
   ui.submit("讲一个故事");
   ui.create("a1");
   ui.pcm("a1");
-  ui.frame(0.14);
-  ui.frame(0.14);
+  for (const rms of [0.025, 0.045, 0.095, 0.12, 0.07]) ui.frame(rms);
   assert.equal(ui.nodes[0].stopped, true);
   assert.ok(ui.sent.some(d => d.type === "input_audio_buffer.append"));
   ui.speak("u2");
@@ -316,12 +315,12 @@ test("echo: local queue remains interruptible after upstream completion", async 
   ui.done("r1");
   ui.frame(0.09);
   ui.frame(0.001);
+  ui.frame(0.001);
   assert.ok(!ui.nodes[0].stopped, "isolated noise should not stop playback");
-  ui.frame(0.08);
-  ui.frame(0.08);
+  for (const rms of [0.025, 0.045, 0.09, 0.13, 0.075]) ui.frame(rms);
   assert.ok(ui.nodes[0].stopped);
   assert.equal(ui.sent.filter(d => d.type === "response.cancel").length, 0);
-  assert.equal(ui.sent.filter(d => d.type === "input_audio_buffer.append").length, 2);
+  assert.equal(ui.sent.filter(d => d.type === "input_audio_buffer.append").length, 1);
 });
 
 test("text: silent PCM falls back once while cancelled text never starts synthesis", async () => {
@@ -405,8 +404,7 @@ test("echo: only played PCM is acknowledged, even when interrupted after respons
   ui.expire();
   assert.equal(reports().at(-1)?.played_ms, 250);
   ui.context.currentTime = ui.nodes[0].when + 0.5;
-  ui.frame(0.08);
-  ui.frame(0.08);
+  for (const rms of [0.025, 0.045, 0.09, 0.13, 0.075]) ui.frame(rms);
   assert.equal(reports().at(-1).response_id, "r1");
   assert.equal(reports().at(-1).committed_ms, 500);
   assert.equal(reports().at(-1).truncate, true);
